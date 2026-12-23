@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hızlı İndirici</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="brand">
+        <div class="logo-wrap">
+          <img src="../icons/icon-48.png" alt="Logo" class="logo" />
+        </div>
+        <div class="brand-text">
+          <h1>Hızlı İndirici</h1>
+          <span id="siteChip" class="site-pill" data-site="none">
+            <span class="site-dot"></span>
+            <span id="siteChipText">—</span>
+          </span>
+        </div>
+      </div>
+      <div id="statusBadge" class="status-pill offline" title="Yerel servis durumu">
+        <span class="dot"></span>
+        <span id="statusText">...</span>
+      </div>
+    </header>
+
+    <div id="offlineBanner" class="banner hidden">
+      Servis kapalı. <strong>HizliIndirici.exe</strong> uygulamasını açıp <strong>Kur ve Başlat</strong>'a tıklayın.
+    </div>
+
+    <div id="versionBanner" class="banner warn hidden"></div>
+
+    <section class="panel quality-panel">
+      <p id="tabTitle" class="tab-title">Sekme kontrol ediliyor...</p>
+
+      <div id="uhdRow" class="row-uhd hidden">
+        <div id="cell4k" class="fmt-cell align-left hidden">
+          <button type="button" class="fmt-btn uhd" data-format="2160p">
+            <strong>4K</strong><span>2160p ▴</span>
+          </button>
+          <div class="sub-popover" role="menu" aria-label="4K FPS">
+            <button type="button" class="sub-pill" data-format="2160p" data-fps="60">60 FPS</button>
+            <button type="button" class="sub-pill" data-format="2160p" data-fps="45">45 FPS</button>
+            <button type="button" class="sub-pill" data-format="2160p" data-fps="30">30 FPS</button>
+          </div>
+        </div>
+
+        <div id="cell2k" class="fmt-cell align-right hidden">
+          <button type="button" class="fmt-btn uhd" data-format="1440p">
+            <strong>2K</strong><span>1440p ▴</span>
+          </button>
+          <div class="sub-popover" role="menu" aria-label="2K FPS">
+            <button type="button" class="sub-pill" data-format="1440p" data-fps="60">60 FPS</button>
+            <button type="button" class="sub-pill" data-format="1440p" data-fps="45">45 FPS</button>
+            <button type="button" class="sub-pill" data-format="1440p" data-fps="30">30 FPS</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="row-3">
+        <div class="fmt-cell align-left">
+          <button type="button" class="fmt-btn" data-format="mp3">
+            <strong>MP3</strong><span>Ses ▴</span>
+          </button>
+          <div class="sub-popover" role="menu" aria-label="MP3 kalitesi">
+            <button type="button" class="sub-pill" data-format="mp3" data-bitrate="320">320k</button>
+            <button type="button" class="sub-pill" data-format="mp3" data-bitrate="256">256k</button>
+            <button type="button" class="sub-pill" data-format="mp3" data-bitrate="192">192k</button>
+            <button type="button" class="sub-pill" data-format="mp3" data-bitrate="128">128k</button>
+          </div>
+        </div>
+
+        <div class="fmt-cell align-center">
+          <button type="button" class="fmt-btn" data-format="1080p">
+            <strong>1080p</strong><span>FPS ▴</span>
+          </button>
+          <div class="sub-popover" role="menu" aria-label="1080p FPS">
+            <button type="button" class="sub-pill" data-format="1080p" data-fps="60">60 FPS</button>
+            <button type="button" class="sub-pill" data-format="1080p" data-fps="45">45 FPS</button>
+            <button type="button" class="sub-pill" data-format="1080p" data-fps="30">30 FPS</button>
+          </div>
+        </div>
+
+        <div class="fmt-cell align-right">
+          <button type="button" class="fmt-btn" data-format="720p">
+            <strong>720p</strong><span>FPS ▴</span>
+          </button>
+          <div class="sub-popover" role="menu" aria-label="720p FPS">
+            <button type="button" class="sub-pill" data-format="720p" data-fps="60">60 FPS</button>
+            <button type="button" class="sub-pill" data-format="720p" data-fps="45">45 FPS</button>
+            <button type="button" class="sub-pill" data-format="720p" data-fps="30">30 FPS</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="row-3 row-bottom">
+        <div class="fmt-cell">
+          <button type="button" class="fmt-btn compact" data-format="480p">
+            <strong>480p</strong><span>SD</span>
+          </button>
+        </div>
+        <div class="fmt-cell">
+          <button type="button" class="fmt-btn compact" data-format="360p">
+            <strong>360p</strong><span>Küçük</span>
+          </button>
+        </div>
+        <div class="fmt-cell align-right">
+          <button type="button" class="fmt-btn compact gif" data-format="gif">
+            <strong>GIF</strong><span>Klip ▴</span>
+          </button>
+          <div class="sub-popover" role="menu" aria-label="GIF aralığı">
+            <button type="button" class="sub-pill" data-format="gif" data-gif-mode="now" data-duration="8">Bu An 8s</button>
+            <button type="button" class="sub-pill" data-format="gif" data-gif-mode="now" data-duration="15">Bu An 15s</button>
+            <button type="button" class="sub-pill" data-format="gif" data-gif-mode="start" data-duration="10">00:00+</button>
+            <button type="button" class="sub-pill" data-format="gif" data-gif-mode="full" data-duration="20">Tam</button>
+          </div>
+        </div>
+      </div>
+
+      <label class="discord-bar" title="İşaretlenirse indirilen video veya GIF Discord 10 MB limitine sığdırılır (2K/4K hariç)">
+        <span class="dc-copy">
+          <span class="dc-label">Discord için küçült</span>
+          <span class="dc-badge">&lt;10 MB</span>
+        </span>
+        <span class="toggle-switch dc-toggle">
+          <input type="checkbox" id="discordLimit" />
+          <span class="toggle-track"></span>
+        </span>
+      </label>
+
+      <p id="actionFeedback" class="feedback hidden"></p>
+    </section>
+
+    <section class="panel jobs-panel">
+      <div class="panel-head">
+        <div class="head-title-wrap">
+          <h2>İndirmeler</h2>
+          <span id="jobsCount" class="count-chip hidden">0</span>
+        </div>
+        <div class="head-actions">
+          <button type="button" id="clearJobsBtn" class="ghost-btn danger hidden" title="Tamamlanan ve hatalı kayıtları listeden temizle (dosyalar silinmez)">Temizle</button>
+          <button type="button" id="refreshJobsBtn" class="ghost-btn">Yenile</button>
+        </div>
+      </div>
+      <div id="jobsList" class="jobs-list">
+        <p class="empty">Henüz indirme yok.</p>
+      </div>
+    </section>
+
+    <details class="panel settings-box">
+      <summary class="settings-summary">
+        <span class="summary-title">Ayarlar</span>
+        <span id="versionInfo" class="ver-chip">—</span>
+      </summary>
+      <div class="settings-body">
+        <label class="field">
+          <span>Kayıt Yeri</span>
+          <select id="saveMode">
+            <option value="ask_now">Hemen sor (Windows)</option>
+            <option value="ask_browser">Hazırlayınca sor (Tarayıcı)</option>
+            <option value="direct_downloads">Direkt İndirilenler</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Varsayılan MP3</span>
+          <select id="audioBitrate">
+            <option value="320">320 kbps</option>
+            <option value="256">256 kbps</option>
+            <option value="192">192 kbps</option>
+            <option value="128">128 kbps</option>
+          </select>
+        </label>
+
+        <label class="check-row">
+          <span>Sayfa içi "İndir" butonu</span>
+          <span class="toggle-switch">
+            <input type="checkbox" id="showFloatingButton" />
+            <span class="toggle-track"></span>
+          </span>
+        </label>
+
+        <button type="button" id="updateBtn" class="update-btn">yt-dlp Güncelle</button>
+        <p id="updateFeedback" class="feedback hidden"></p>
+      </div>
+    </details>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

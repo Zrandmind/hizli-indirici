@@ -1,0 +1,176 @@
+"""Compile native single-file HizliIndirici.exe with embedded extension.zip and ICO icon.
+
+Uses Windows built-in .NET Framework 4.8 C# compiler (csc.exe) — zero external SDKs required!
+Output: g:/toplu/antigravity/indirme/HizliIndirici.exe (~100 KB, zero Python required on target PCs).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+NATIVE_DIR = os.path.join(ROOT, "native")
+EXT_DIR = os.path.join(ROOT, "extension")
+OUT_EXE = os.path.join(ROOT, "HizliIndirici.exe")
+CSC_PATH = r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+
+EXT_FILES = [
+    "manifest.json",
+    "background.js",
+    "content.js",
+    "content.css",
+    "yt_probe.js",
+    "blerp_probe.js",
+    "icons/icon-16.png",
+    "icons/icon-48.png",
+    "icons/icon-128.png",
+    "popup/popup.html",
+    "popup/popup.css",
+    "popup/popup.js",
+]
+
+CS_FILES = [
+    "Models.cs",
+    "DownloadManager.cs",
+    "LocalApiServer.cs",
+    "InstallerAndUpdater.cs",
+    "ControlForm.cs",
+    "Program.cs",
+]
+
+
+def build_ico_from_pngs(png_paths: list[tuple[int, str]], ico_path: str) -> None:
+    """Pack real PNG icons into a crisp multi-resolution Windows .ico file."""
+    images: list[tuple[int, bytes]] = []
+    for size, p in png_paths:
+        with open(p, "rb") as fh:
+            images.append((size, fh.read()))
+
+    header = struct.pack("<HHH", 0, 1, len(images))
+    entries = bytearray()
+    offset = 6 + 16 * len(images)
+    payload = bytearray()
+    for size, data in images:
+        dim = 0 if size >= 256 else size
+        entries.extend(struct.pack("<BBBBHHII", dim, dim, 0, 0, 1, 32, len(data), offset))
+        payload.extend(data)
+        offset += len(data)
+
+    with open(ico_path, "wb") as fh:
+        fh.write(header + bytes(entries) + bytes(payload))
+
+
+def build_extension_zip(zip_path: str) -> None:
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+        for rel in EXT_FILES:
+            full = os.path.join(EXT_DIR, rel)
+            if not os.path.isfile(full):
+                raise FileNotFoundError(f"Eksik eklenti dosyasi: {full}")
+            zf.write(full, arcname=rel)
+
+
+def verify_version_sync() -> str:
+    with open(os.path.join(EXT_DIR, "manifest.json"), encoding="utf-8") as fh:
+        ext_ver = json.load(fh)["version"]
+    with open(os.path.join(NATIVE_DIR, "Models.cs"), encoding="utf-8") as fh:
+        models_src = fh.read()
+    expected = f'AppVersion = "{ext_ver}"'
+    if expected not in models_src:
+        raise RuntimeError(f"Surum uyumsuzlugu! manifest.json={ext_ver}, Models.cs icinde '{expected}' bulunamadi.")
+    return ext_ver
+
+
+APP_MANIFEST_XML = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity version="2.0.1.0" name="HizliIndirici.app" type="win32"/>
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
+    <security>
+      <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
+        <requestedExecutionLevel level="asInvoker" uiAccess="false"/>
+      </requestedPrivileges>
+    </security>
+  </trustInfo>
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
+    <application>
+      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>
+    </application>
+  </compatibility>
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
+      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2, PerMonitor</dpiAwareness>
+    </windowsSettings>
+  </application>
+  <dependency>
+    <dependentAssembly>
+      <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*"/>
+    </dependentAssembly>
+  </dependency>
+</assembly>
+"""
+
+
+def main() -> int:
+    if not os.path.isfile(CSC_PATH):
+        raise FileNotFoundError(f".NET csc.exe bulunamadi: {CSC_PATH}")
+
+    ver = verify_version_sync()
+    with tempfile.TemporaryDirectory(prefix="hi_build_") as td:
+        ext_zip = os.path.join(td, "extension.zip")
+        app_ico = os.path.join(td, "app.ico")
+        app_manifest = os.path.join(td, "app.manifest")
+        with open(app_manifest, "w", encoding="utf-8") as mf:
+            mf.write(APP_MANIFEST_XML.replace("2.0.1.0", f"{ver}.0"))
+        build_extension_zip(ext_zip)
+        build_ico_from_pngs(
+            [
+                (16, os.path.join(EXT_DIR, "icons", "icon-16.png")),
+                (48, os.path.join(EXT_DIR, "icons", "icon-48.png")),
+                (128, os.path.join(EXT_DIR, "icons", "icon-128.png")),
+            ],
+            app_ico,
+        )
+
+        tmp_exe = OUT_EXE + ".tmp"
+        cmd = [
+            CSC_PATH,
+            "/nologo",
+            "/optimize+",
+            "/codepage:65001",
+            "/target:winexe",
+            "/platform:anycpu",
+            f"/out:{tmp_exe}",
+            f"/win32icon:{app_ico}",
+            f"/win32manifest:{app_manifest}",
+            f"/resource:{ext_zip},HizliIndirici.extension.zip",
+            "/reference:System.dll",
+            "/reference:System.Core.dll",
+            "/reference:System.Drawing.dll",
+            "/reference:System.Windows.Forms.dll",
+            "/reference:System.IO.Compression.dll",
+            "/reference:System.IO.Compression.FileSystem.dll",
+            "/reference:System.Web.Extensions.dll",
+        ] + [os.path.join(NATIVE_DIR, f) for f in CS_FILES]
+
+        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        enc = sys.stdout.encoding or "utf-8"
+        out = proc.stdout.decode("mbcs", errors="replace").strip()
+        if out:
+            print(out.encode(enc, errors="replace").decode(enc, errors="replace"))
+        if proc.returncode != 0:
+            return proc.returncode
+
+        os.replace(tmp_exe, OUT_EXE)
+        size_kb = os.path.getsize(OUT_EXE) / 1024.0
+        print(f"[OK] HizliIndirici.exe v{ver} derlendi: {OUT_EXE} ({size_kb:.1f} KB)")
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,947 @@
+/* Native platform-blended trigger & live progress styles for YouTube, X, Instagram & TikTok. */
+
+@keyframes hi-arrow-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(1.6px); }
+}
+
+@keyframes hi-sheen {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(220%); }
+}
+
+@keyframes hi-indeterminate {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(260%); }
+}
+
+@keyframes hi-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Shared inline fill layer */
+.hi-prog-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: var(--hi-pct, 0%);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: width 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+.hi-prog-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hi-btn-inner {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.hi-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.hi-icon svg {
+  display: block;
+}
+
+.hi-pct {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.hi-pct:empty,
+.hi-lbl:empty {
+  display: none;
+}
+
+[data-state="downloading"] .hi-icon-dl {
+  animation: hi-arrow-bob 1.25s ease-in-out infinite;
+}
+
+[data-state="preparing"] .hi-icon-spin,
+[data-state="processing"] .hi-icon-spin {
+  animation: hi-spin 0.9s linear infinite;
+}
+
+/* ============================================================================
+   1. YOUTUBE WATCH & LIVE — Native 36px Action Bar Pill
+   ============================================================================ */
+.hi-yt-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 16px;
+  margin: 0 0 0 8px;
+  border: none;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #f1f1f1;
+  font-family: "Roboto", "Arial", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 36px;
+  letter-spacing: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  user-select: none;
+  vertical-align: middle;
+  transition: background-color 0.15s ease, color 0.15s ease, min-width 0.24s cubic-bezier(0.22, 1, 0.36, 1), padding 0.2s ease, box-shadow 0.2s ease;
+}
+
+.hi-yt-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.hi-yt-btn:active {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.hi-yt-btn[data-hi-theme="light"] {
+  background: rgba(0, 0, 0, 0.05);
+  color: #0f0f0f;
+}
+
+.hi-yt-btn[data-hi-theme="light"]:hover {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.hi-yt-btn[data-hi-theme="light"]:active {
+  background: rgba(0, 0, 0, 0.16);
+}
+
+.hi-yt-btn .hi-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.hi-yt-btn .hi-prog-fill {
+  background: rgba(255, 255, 255, 0.2);
+  border-right: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.hi-yt-btn[data-hi-theme="light"] .hi-prog-fill {
+  background: rgba(0, 0, 0, 0.13);
+  border-right: 1px solid rgba(0, 0, 0, 0.18);
+}
+
+.hi-yt-btn[data-hi-theme="light"] .hi-prog-fill::after {
+  background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.07), transparent);
+}
+
+.hi-yt-btn[data-state="downloading"],
+.hi-yt-btn[data-state="preparing"],
+.hi-yt-btn[data-state="processing"] {
+  min-width: 148px;
+  padding: 0 13px;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+
+.hi-yt-btn[data-hi-theme="light"][data-state="downloading"],
+.hi-yt-btn[data-hi-theme="light"][data-state="preparing"],
+.hi-yt-btn[data-hi-theme="light"][data-state="processing"] {
+  background: rgba(0, 0, 0, 0.045);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.07);
+}
+
+.hi-yt-btn[data-state="downloading"] .hi-btn-inner {
+  gap: 8px;
+}
+
+.hi-yt-btn[data-state="downloading"] .hi-pct {
+  margin-left: auto;
+  padding-left: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0.96;
+}
+
+.hi-yt-btn[data-state="downloading"] .hi-prog-fill {
+  opacity: 1;
+}
+
+.hi-yt-btn[data-state="downloading"] .hi-prog-fill::after {
+  opacity: 1;
+  animation: hi-sheen 2.1s ease-in-out infinite;
+}
+
+.hi-yt-btn[data-state="preparing"] .hi-prog-fill,
+.hi-yt-btn[data-state="processing"] .hi-prog-fill {
+  opacity: 1;
+  width: 100%;
+  border-right: none;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.hi-yt-btn[data-hi-theme="light"][data-state="preparing"] .hi-prog-fill,
+.hi-yt-btn[data-hi-theme="light"][data-state="processing"] .hi-prog-fill {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.hi-yt-btn[data-state="preparing"] .hi-prog-fill::after,
+.hi-yt-btn[data-state="processing"] .hi-prog-fill::after {
+  opacity: 1;
+  width: 45%;
+  animation: hi-indeterminate 1.4s ease-in-out infinite;
+}
+
+.hi-yt-btn[data-state="completed"] {
+  background: rgba(34, 197, 94, 0.2);
+  color: #bbf7d0;
+}
+
+.hi-yt-btn[data-hi-theme="light"][data-state="completed"] {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+
+.hi-yt-btn[data-state="error"] {
+  background: rgba(244, 63, 94, 0.2);
+  color: #fecdd3;
+}
+
+.hi-yt-btn[data-hi-theme="light"][data-state="error"] {
+  background: rgba(225, 29, 72, 0.12);
+  color: #be123c;
+}
+
+/* ============================================================================
+   2. YOUTUBE SHORTS, INSTAGRAM REELS & TIKTOK VERTICAL RAIL — Native Action Button + Ring
+   ============================================================================ */
+.hi-rail-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  box-sizing: border-box;
+  gap: 4px;
+  padding: 0;
+  margin: 14px 0 0 0;
+  border: none;
+  background: transparent;
+  color: #f1f1f1;
+  font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  cursor: pointer;
+  user-select: none;
+  flex-shrink: 0;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hi-rail-btn:active {
+  transform: scale(0.93);
+}
+
+.hi-rail-btn[data-hi-theme="light"] {
+  color: #0f0f0f;
+}
+
+.hi-rail-circle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: inherit;
+  transition: background-color 0.15s ease, transform 0.14s ease, color 0.15s ease;
+}
+
+.hi-rail-btn:hover .hi-rail-circle {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.hi-rail-btn[data-hi-theme="light"] .hi-rail-circle {
+  background: rgba(22, 24, 35, 0.08);
+}
+
+.hi-rail-btn[data-hi-theme="light"]:hover .hi-rail-circle {
+  background: rgba(22, 24, 35, 0.15);
+}
+
+.hi-rail-circle .hi-icon svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2;
+}
+
+/* YouTube Shorts exact spacing inside reel-action-bar-view-model */
+.hi-rail-btn.hi-yt-short {
+  margin: 8px 0 12px 0;
+  min-width: 48px;
+  width: auto;
+}
+
+/* TikTok vertical action bar exact 48px circle + bold counter-style label (YouTube Shorts formula) */
+.hi-rail-btn.hi-tt-rail {
+  margin: 6px 0 8px 0;
+  min-width: 48px;
+  width: auto;
+  gap: 5px;
+}
+
+.hi-rail-btn.hi-tt-rail .hi-rail-circle {
+  width: 48px;
+  height: 48px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.hi-rail-btn.hi-tt-rail:hover .hi-rail-circle {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.hi-rail-btn.hi-tt-rail[data-hi-theme="light"] .hi-rail-circle {
+  background: rgba(22, 24, 35, 0.07);
+}
+
+.hi-rail-btn.hi-tt-rail[data-hi-theme="light"]:hover .hi-rail-circle {
+  background: rgba(22, 24, 35, 0.14);
+}
+
+.hi-rail-btn.hi-tt-rail .hi-rail-lbl {
+  font-weight: 700;
+  font-size: 12px;
+}
+
+/* Instagram Reels desktop right-side vertical stack (YouTube Shorts circular icon + ring + label formula) */
+.hi-rail-btn.hi-ig-reel {
+  margin: 6px 0 10px 0;
+  min-width: 44px;
+  width: auto;
+  gap: 4px;
+  color: #f5f5f5;
+}
+
+.hi-rail-btn.hi-ig-reel[data-hi-theme="light"] {
+  color: #000000;
+}
+
+.hi-rail-btn.hi-ig-reel .hi-rail-circle {
+  width: 44px;
+  height: 44px;
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.hi-rail-btn.hi-ig-reel:hover .hi-rail-circle {
+  background: rgba(255, 255, 255, 0.23);
+}
+
+.hi-rail-btn.hi-ig-reel[data-hi-theme="light"] .hi-rail-circle {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.hi-rail-btn.hi-ig-reel[data-hi-theme="light"]:hover .hi-rail-circle {
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.hi-rail-btn.hi-ig-reel .hi-icon svg {
+  width: 21px;
+  height: 21px;
+  stroke-width: 2;
+}
+
+.hi-rail-btn.hi-ig-reel .hi-ring-svg {
+  width: 44px;
+  height: 44px;
+}
+
+.hi-rail-btn.hi-ig-reel[data-state="downloading"] .hi-rail-circle,
+.hi-rail-btn.hi-ig-reel[data-state="preparing"] .hi-rail-circle,
+.hi-rail-btn.hi-ig-reel[data-state="processing"] .hi-rail-circle {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.hi-rail-btn.hi-ig-reel[data-hi-theme="light"][data-state="downloading"] .hi-rail-circle,
+.hi-rail-btn.hi-ig-reel[data-hi-theme="light"][data-state="preparing"] .hi-rail-circle,
+.hi-rail-btn.hi-ig-reel[data-hi-theme="light"][data-state="processing"] .hi-rail-circle {
+  background: rgba(0, 0, 0, 0.09);
+}
+
+.hi-rail-btn.hi-ig-reel .hi-rail-lbl {
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.hi-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 48px;
+  height: 48px;
+  transform: rotate(-90deg);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.hi-rail-btn[data-state="downloading"] .hi-ring-svg,
+.hi-rail-btn[data-state="preparing"] .hi-ring-svg,
+.hi-rail-btn[data-state="processing"] .hi-ring-svg,
+.hi-rail-btn[data-state="completed"] .hi-ring-svg {
+  opacity: 1;
+}
+
+.hi-ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: 2.8;
+}
+
+.hi-rail-btn[data-hi-theme="light"] .hi-ring-track {
+  stroke: rgba(0, 0, 0, 0.14);
+}
+
+.hi-ring-fg {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-dasharray: 141.37;
+  stroke-dashoffset: var(--hi-ring, 141.37);
+  transition: stroke-dashoffset 0.35s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.2s ease;
+}
+
+.hi-rail-btn[data-hi-theme="light"] .hi-ring-fg {
+  stroke: #0f0f0f;
+}
+
+.hi-rail-btn.hi-tt-rail .hi-ring-fg {
+  stroke: #fe2c55;
+}
+
+.hi-rail-btn.hi-ig-reel .hi-ring-fg {
+  stroke: #ffffff;
+}
+
+.hi-rail-btn.hi-ig-reel[data-hi-theme="light"] .hi-ring-fg {
+  stroke: #000000;
+}
+
+.hi-rail-btn[data-state="completed"] .hi-ring-fg {
+  stroke: #30d158;
+  stroke-dashoffset: 0;
+}
+
+.hi-rail-btn[data-state="completed"] .hi-rail-circle {
+  color: #4ade80;
+}
+
+.hi-rail-btn[data-hi-theme="light"][data-state="completed"] .hi-rail-circle {
+  color: #16a34a;
+}
+
+.hi-rail-btn[data-state="error"] .hi-rail-circle {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+}
+
+.hi-rail-btn[data-hi-theme="light"][data-state="error"] .hi-rail-circle {
+  background: rgba(220, 38, 38, 0.14);
+  color: #b91c1c;
+}
+
+.hi-rail-lbl {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  max-width: 68px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.96;
+}
+
+/* ============================================================================
+   3. X (TWITTER) — Native Action Bar Icon (expands smoothly on active download)
+   ============================================================================ */
+.hi-x-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  box-sizing: border-box;
+  min-width: 34.75px;
+  height: 34.75px;
+  padding: 0 8px;
+  margin-left: 2px;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: rgb(113, 118, 123);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  user-select: none;
+  transition: background-color 0.15s ease, color 0.15s ease, padding 0.2s ease, height 0.2s ease;
+}
+
+.hi-x-btn[data-hi-theme="light"] {
+  color: rgb(83, 100, 113);
+}
+
+.hi-x-btn:hover {
+  background: rgba(29, 155, 240, 0.1);
+  color: rgb(29, 155, 240);
+}
+
+.hi-x-btn .hi-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.hi-x-btn .hi-prog-fill {
+  background: rgba(29, 155, 240, 0.22);
+  border-right: 1px solid rgba(29, 155, 240, 0.42);
+}
+
+.hi-x-btn[data-state="idle"] .hi-lbl,
+.hi-x-btn[data-state="idle"] .hi-pct {
+  display: none;
+}
+
+.hi-x-btn[data-state="downloading"],
+.hi-x-btn[data-state="preparing"],
+.hi-x-btn[data-state="processing"] {
+  height: 28px;
+  padding: 0 10px;
+  background: rgba(29, 155, 240, 0.1);
+  color: rgb(29, 155, 240);
+}
+
+.hi-x-btn[data-state="downloading"] .hi-prog-fill {
+  opacity: 1;
+}
+
+.hi-x-btn[data-state="preparing"] .hi-prog-fill,
+.hi-x-btn[data-state="processing"] .hi-prog-fill {
+  opacity: 1;
+  width: 100%;
+  border-right: none;
+  background: rgba(29, 155, 240, 0.08);
+}
+
+.hi-x-btn[data-state="preparing"] .hi-prog-fill::after,
+.hi-x-btn[data-state="processing"] .hi-prog-fill::after {
+  opacity: 1;
+  animation: hi-indeterminate 1.4s ease-in-out infinite;
+}
+
+.hi-x-btn[data-state="completed"] {
+  height: 28px;
+  padding: 0 9px;
+  background: rgba(0, 186, 124, 0.14);
+  color: rgb(0, 186, 124);
+}
+
+.hi-x-btn[data-state="error"] {
+  height: 28px;
+  padding: 0 9px;
+  background: rgba(244, 33, 46, 0.14);
+  color: rgb(244, 33, 46);
+}
+
+/* ============================================================================
+   4. INSTAGRAM POST ACTION BAR & TIKTOK HORIZONTAL BAR — Native Outline Icon
+   ============================================================================ */
+.hi-bar-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  box-sizing: border-box;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 6px;
+  margin: 0 2px;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: #f5f5f5;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  user-select: none;
+  transition: opacity 0.14s ease, background-color 0.16s ease, padding 0.2s ease, height 0.2s ease;
+}
+
+.hi-bar-btn[data-hi-theme="light"] {
+  color: #000000;
+}
+
+.hi-bar-btn[data-state="idle"]:hover {
+  opacity: 0.6;
+}
+
+.hi-bar-btn .hi-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.hi-bar-btn.hi-tt-inline {
+  min-width: 32px;
+  height: 32px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.hi-bar-btn.hi-tt-inline[data-hi-theme="light"] {
+  background: rgba(22, 24, 35, 0.06);
+  color: #161823;
+}
+
+.hi-bar-btn.hi-tt-inline .hi-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.hi-bar-btn[data-state="idle"] .hi-lbl,
+.hi-bar-btn[data-state="idle"] .hi-pct {
+  display: none;
+}
+
+.hi-bar-btn .hi-prog-fill {
+  background: rgba(255, 255, 255, 0.22);
+  border-right: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.hi-bar-btn[data-hi-theme="light"] .hi-prog-fill {
+  background: rgba(0, 0, 0, 0.14);
+  border-right: 1px solid rgba(0, 0, 0, 0.2);
+}
+
+.hi-bar-btn[data-state="downloading"],
+.hi-bar-btn[data-state="preparing"],
+.hi-bar-btn[data-state="processing"] {
+  height: 28px;
+  padding: 0 10px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.hi-bar-btn[data-hi-theme="light"][data-state="downloading"],
+.hi-bar-btn[data-hi-theme="light"][data-state="preparing"],
+.hi-bar-btn[data-hi-theme="light"][data-state="processing"] {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.hi-bar-btn[data-state="downloading"] .hi-icon svg,
+.hi-bar-btn[data-state="preparing"] .hi-icon svg,
+.hi-bar-btn[data-state="processing"] .hi-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.hi-bar-btn[data-state="downloading"] .hi-prog-fill {
+  opacity: 1;
+}
+
+.hi-bar-btn[data-state="preparing"] .hi-prog-fill,
+.hi-bar-btn[data-state="processing"] .hi-prog-fill {
+  opacity: 1;
+  width: 100%;
+  border-right: none;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.hi-bar-btn[data-state="preparing"] .hi-prog-fill::after,
+.hi-bar-btn[data-state="processing"] .hi-prog-fill::after {
+  opacity: 1;
+  animation: hi-indeterminate 1.4s ease-in-out infinite;
+}
+
+.hi-bar-btn[data-state="completed"] {
+  height: 28px;
+  padding: 0 9px;
+  background: rgba(34, 197, 94, 0.18);
+  color: #4ade80;
+}
+
+.hi-bar-btn[data-hi-theme="light"][data-state="completed"] {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+
+.hi-bar-btn[data-state="error"] {
+  height: 28px;
+  padding: 0 9px;
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+}
+
+.hi-bar-btn[data-hi-theme="light"][data-state="error"] {
+  background: rgba(220, 38, 38, 0.12);
+  color: #b91c1c;
+}
+
+/* ============================================================================
+   5. DISCREET VIDEO OVERLAY FALLBACK (Stories / Unmatched Video Cards)
+   ============================================================================ */
+.hi-media-btn {
+  position: absolute;
+  top: 52px;
+  right: 12px;
+  z-index: 2147483000 !important;
+  pointer-events: auto !important;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+  background: rgba(16, 18, 22, 0.86);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.34);
+  color: #f4f4f5 !important;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  opacity: 0.84;
+  transition: opacity 0.14s ease, background 0.14s ease, padding 0.2s ease, transform 0.12s ease;
+}
+
+.hi-media-btn:hover {
+  opacity: 1;
+  background: rgba(25, 28, 35, 0.96);
+  transform: scale(1.03);
+}
+
+.hi-media-btn .hi-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.hi-media-btn[data-state="idle"] .hi-lbl,
+.hi-media-btn[data-state="idle"] .hi-pct {
+  display: none;
+}
+
+.hi-media-btn .hi-prog-fill {
+  background: rgba(255, 255, 255, 0.24);
+  border-right: 1px solid rgba(255, 255, 255, 0.34);
+}
+
+.hi-media-btn[data-state="downloading"],
+.hi-media-btn[data-state="preparing"],
+.hi-media-btn[data-state="processing"] {
+  opacity: 1;
+  height: 30px;
+  padding: 0 11px;
+  background: rgba(20, 20, 24, 0.78);
+}
+
+.hi-media-btn[data-state="downloading"] .hi-prog-fill {
+  opacity: 1;
+}
+
+.hi-media-btn[data-state="downloading"] .hi-prog-fill::after {
+  opacity: 1;
+  animation: hi-sheen 2.1s ease-in-out infinite;
+}
+
+.hi-media-btn[data-state="preparing"] .hi-prog-fill,
+.hi-media-btn[data-state="processing"] .hi-prog-fill {
+  opacity: 1;
+  width: 100%;
+  border-right: none;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.hi-media-btn[data-state="preparing"] .hi-prog-fill::after,
+.hi-media-btn[data-state="processing"] .hi-prog-fill::after {
+  opacity: 1;
+  animation: hi-indeterminate 1.4s ease-in-out infinite;
+}
+
+.hi-media-btn[data-state="completed"] {
+  opacity: 1;
+  height: 30px;
+  padding: 0 10px;
+  background: rgba(22, 163, 74, 0.84);
+}
+
+.hi-media-btn[data-state="error"] {
+  opacity: 1;
+  height: 30px;
+  padding: 0 10px;
+  background: rgba(225, 29, 72, 0.84);
+}
+
+:fullscreen .hi-media-btn,
+:-webkit-full-screen .hi-media-btn {
+  display: none !important;
+}
+
+/* ==========================================================================
+   BLERP.COM CARD DOWNLOAD BUTTON
+   ========================================================================== */
+.hi-blerp-btn {
+  position: absolute !important;
+  top: 7px;
+  right: 7px;
+  z-index: 25 !important;
+  pointer-events: auto !important;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 9999px;
+  background: rgba(20, 21, 24, 0.88);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42);
+  color: #ffffff !important;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  opacity: 0.9;
+  transition: opacity 0.14s ease, background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.hi-blerp-btn.hi-blerp-hero {
+  top: 10px;
+  right: 10px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 9px;
+}
+
+.hi-blerp-btn:hover {
+  opacity: 1;
+  background: rgba(254, 41, 92, 0.92);
+  border-color: rgba(255, 255, 255, 0.28);
+  transform: scale(1.06);
+}
+
+.hi-blerp-btn:active {
+  transform: scale(0.95);
+}
+
+.hi-blerp-btn .hi-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.hi-blerp-btn.hi-blerp-hero .hi-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.hi-blerp-btn[data-state="idle"] .hi-lbl,
+.hi-blerp-btn[data-state="idle"] .hi-pct {
+  display: none;
+}
+
+.hi-blerp-btn .hi-prog-fill {
+  background: rgba(254, 41, 92, 0.48);
+  border-right: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.hi-blerp-btn[data-state="downloading"],
+.hi-blerp-btn[data-state="preparing"],
+.hi-blerp-btn[data-state="processing"] {
+  opacity: 1;
+  padding: 0 9px;
+  background: rgba(20, 21, 24, 0.92);
+  border-color: rgba(254, 41, 92, 0.65);
+}
+
+.hi-blerp-btn[data-state="downloading"] .hi-prog-fill {
+  opacity: 1;
+}
+
+.hi-blerp-btn[data-state="downloading"] .hi-prog-fill::after {
+  opacity: 1;
+  animation: hi-sheen 2.1s ease-in-out infinite;
+}
+
+.hi-blerp-btn[data-state="preparing"] .hi-prog-fill,
+.hi-blerp-btn[data-state="processing"] .hi-prog-fill {
+  opacity: 1;
+  width: 100%;
+  border-right: none;
+  background: rgba(254, 41, 92, 0.2);
+}
+
+.hi-blerp-btn[data-state="preparing"] .hi-prog-fill::after,
+.hi-blerp-btn[data-state="processing"] .hi-prog-fill::after {
+  opacity: 1;
+  animation: hi-indeterminate 1.4s ease-in-out infinite;
+}
+
+.hi-blerp-btn[data-state="completed"] {
+  opacity: 1;
+  background: rgba(73, 190, 160, 0.92);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.hi-blerp-btn[data-state="error"] {
+  opacity: 1;
+  background: rgba(225, 29, 72, 0.9);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hi-prog-fill,
+  .hi-ring-fg {
+    transition: none !important;
+  }
+  .hi-prog-fill::after,
+  .hi-icon-dl,
+  .hi-icon-spin {
+    animation: none !important;
+  }
+}

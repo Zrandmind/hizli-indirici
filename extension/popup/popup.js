@@ -1,0 +1,789 @@
+const statusBadge = document.getElementById("statusBadge");
+const statusText = document.getElementById("statusText");
+const offlineBanner = document.getElementById("offlineBanner");
+const versionBanner = document.getElementById("versionBanner");
+const siteChip = document.getElementById("siteChip");
+const siteChipText = document.getElementById("siteChipText");
+const tabTitleEl = document.getElementById("tabTitle");
+const actionFeedback = document.getElementById("actionFeedback");
+const updateFeedback = document.getElementById("updateFeedback");
+const jobsListEl = document.getElementById("jobsList");
+const jobsCountEl = document.getElementById("jobsCount");
+const clearJobsBtn = document.getElementById("clearJobsBtn");
+const refreshJobsBtn = document.getElementById("refreshJobsBtn");
+const uhdRow = document.getElementById("uhdRow");
+const cell4k = document.getElementById("cell4k");
+const cell2k = document.getElementById("cell2k");
+const saveModeEl = document.getElementById("saveMode");
+const audioBitrateEl = document.getElementById("audioBitrate");
+const showFloatingEl = document.getElementById("showFloatingButton");
+const discordLimitEl = document.getElementById("discordLimit");
+const versionInfoEl = document.getElementById("versionInfo");
+const updateBtn = document.getElementById("updateBtn");
+const formatButtons = Array.from(document.querySelectorAll(".fmt-btn"));
+const subPills = Array.from(document.querySelectorAll(".sub-pill"));
+const fmtCells = Array.from(document.querySelectorAll(".fmt-cell"));
+
+const ACTIVE_STATUSES = new Set(["queued", "downloading", "processing", "needs_cookies", "ready"]);
+const TERMINAL_STATUSES = new Set(["completed", "error", "cancelled"]);
+
+let activeTab = null;
+let pollTimer = null;
+let requestInFlight = false;
+let mutationInFlight = false;
+let serviceOnline = false;
+let settingsLoaded = false;
+let jobsRenderSeq = 0;
+let lastRenderedJobs = [];
+
+function canStartDownload() {
+  return Boolean(detectSite(activeTab?.url)) && serviceOnline && !requestInFlight;
+}
+
+function formatDisplay(fmt) {
+  if (fmt === "2160p") return "4K";
+  if (fmt === "1440p") return "2K";
+  return String(fmt || "").toUpperCase();
+}
+
+function updateUhdRow(qualities) {
+  const has4k = Boolean(qualities?.has4k);
+  const has2k = Boolean(qualities?.has2k);
+  cell4k.classList.toggle("hidden", !has4k);
+  cell2k.classList.toggle("hidden", !has2k);
+  const count = (has4k ? 1 : 0) + (has2k ? 1 : 0);
+  uhdRow.classList.toggle("hidden", count === 0);
+  uhdRow.classList.toggle("single", count === 1);
+  cell4k.classList.toggle("align-left", has4k && has2k);
+  cell4k.classList.toggle("align-center", has4k && !has2k);
+  cell2k.classList.toggle("align-right", has4k && has2k);
+  cell2k.classList.toggle("align-center", !has4k && has2k);
+}
+
+function isHost(host, domain) {
+  return host === domain || host.endsWith("." + domain);
+}
+
+function detectSite(url) {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    const host = parsed.hostname.toLowerCase();
+    const path = (parsed.pathname || "/").toLowerCase();
+    if (isHost(host, "youtube.com")) {
+      if (path === "/watch" || path.startsWith("/shorts/") || path.startsWith("/live/")) return "YouTube";
+      return null;
+    }
+    if (isHost(host, "youtu.be")) return path.length > 1 ? "YouTube" : null;
+    if (isHost(host, "x.com") || isHost(host, "twitter.com")) {
+      if (
+        /^\/(notifications|messages|settings|compose|login|signup|tos|privacy|i\/flow)(\/|$)/.test(path)
+      ) {
+        return null;
+      }
+      return "X";
+    }
+    if (isHost(host, "instagram.com")) {
+      if (/^\/(direct|accounts|emails|session|legal|about|developer)(\/|$)/.test(path)) {
+        return null;
+      }
+      return "Instagram";
+    }
+    if (isHost(host, "tiktok.com")) {
+      if (/^\/(messages|setting|settings|login|signup|upload|feedback|legal|about|privacy|terms)(\/|$)/.test(path)) {
+        return null;
+      }
+      return "TikTok";
+    }
+    if (isHost(host, "blerp.com")) {
+      return "Blerp";
+    }
+    if (isHost(host, "watchseries.bar")) {
+      return "Video";
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function showFeedback(text, isError = false, targetEl = actionFeedback) {
+  targetEl.textContent = text;
+  targetEl.classList.remove("hidden", "err");
+  if (isError) targetEl.classList.add("err");
+}
+
+function statusLabel(job) {
+  switch (job.status) {
+    case "queued":
+      return "Sırada...";
+    case "needs_cookies":
+      return "Doğrulanıyor...";
+    case "downloading": {
+      const pct = Math.round(job.progress || 0);
+      if (pct <= 0 && !job.speed) return "Bağlanıyor...";
+      const parts = [`%${pct}`];
+      if (job.speed) parts.push(job.speed);
+      return parts.join(" · ");
+    }
+    case "processing":
+      return job.format === "gif"
+        ? "GIF oluşturuluyor..."
+        : job.discord_limit
+          ? "Sıkıştırılıyor (<10 MB)..."
+          : "Birleştiriliyor...";
+    case "ready":
+      return "Tarayıcıya aktarılıyor...";
+    case "completed":
+      return "Tamamlandı";
+    case "cancelled":
+      return "İptal edildi";
+    case "error":
+      return job.error || "Hata";
+    default:
+      return job.status;
+  }
+}
+
+function hasActiveJobs(jobs) {
+  return (jobs || []).some((j) => ACTIVE_STATUSES.has(j.status));
+}
+
+function stopPollTimer() {
+  if (pollTimer) {
+    clearTimeout(pollTimer);
+    pollTimer = null;
+  }
+}
+
+function scheduleNextPoll(jobs) {
+  stopPollTimer();
+  if (!mutationInFlight && hasActiveJobs(jobs)) {
+    pollTimer = setTimeout(async () => {
+      pollTimer = null;
+      await refreshJobs();
+    }, 1400);
+  }
+}
+
+function jobTagText(job) {
+  const fmtUpper = formatDisplay(job.format);
+  let detail =
+    job.format === "mp3" && job.audio_bitrate
+      ? `MP3 ${job.audio_bitrate}K`
+      : job.fps
+        ? `${fmtUpper} ${job.fps}FPS`
+        : fmtUpper;
+  if (job.discord_limit) detail += " · DC";
+  return `${job.platform} · ${detail}`;
+}
+
+function computeActionState(job) {
+  if (ACTIVE_STATUSES.has(job.status)) return "active";
+  if (job.status === "completed") {
+    if (job.output_path) return "done_disk";
+    if (job.save_mode === "ask_browser") return "done_browser";
+    return "done_plain";
+  }
+  if (TERMINAL_STATUSES.has(job.status)) return "terminal";
+  return "none";
+}
+
+function computeEtaText(job) {
+  if (job.status === "downloading") {
+    return job.eta ? `~${job.eta}` : "Hesaplanıyor...";
+  }
+  if (job.status === "processing") {
+    const fastRemux = job.format !== "gif" && !job.discord_limit && job.fps !== 30 && job.fps !== 45;
+    return fastRemux ? "Son saniyeler" : "İşleniyor...";
+  }
+  if (job.status === "queued") return "Sırada";
+  if (job.status === "ready") return "Aktarılıyor";
+  return "";
+}
+
+async function runJobMutation(fn) {
+  stopPollTimer();
+  mutationInFlight = true;
+  const seq = ++jobsRenderSeq;
+  try {
+    return await fn(seq);
+  } finally {
+    mutationInFlight = false;
+    scheduleNextPoll(lastRenderedJobs);
+  }
+}
+
+function buildActionControls(actsEl, job, actionState) {
+  actsEl.innerHTML = "";
+  if (actionState === "active") {
+    const etaEl = document.createElement("span");
+    etaEl.className = "job-eta";
+    actsEl.appendChild(etaEl);
+
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "cancel-btn";
+    cancelBtn.textContent = "İptal";
+    cancelBtn.title = "İndirmeyi durdur ve iptal et";
+    cancelBtn.addEventListener("click", async () => {
+      if (cancelBtn.disabled) return;
+      cancelBtn.disabled = true;
+      cancelBtn.textContent = "...";
+      await runJobMutation(async (seq) => {
+        try {
+          const res = await chrome.runtime.sendMessage({ action: "cancelJob", jobId: job.id });
+          if (seq !== jobsRenderSeq) {
+            cancelBtn.disabled = false;
+            cancelBtn.textContent = "İptal";
+            return;
+          }
+          if (res?.ok) {
+            renderJobs(res.jobs || []);
+            showFeedback("İndirme iptal edildi.");
+          } else {
+            cancelBtn.disabled = false;
+            cancelBtn.textContent = "İptal";
+            showFeedback(res?.error || "İptal edilemedi.", true);
+          }
+        } catch {
+          cancelBtn.disabled = false;
+          cancelBtn.textContent = "İptal";
+        }
+      });
+    });
+    actsEl.appendChild(cancelBtn);
+    return;
+  }
+
+  if (actionState === "done_disk" || actionState === "done_browser") {
+    const revealBtn = document.createElement("button");
+    revealBtn.type = "button";
+    revealBtn.className = "link-btn";
+    revealBtn.textContent = "Klasörde Göster";
+    revealBtn.addEventListener("click", async () => {
+      try {
+        const res = await chrome.runtime.sendMessage({
+          action: "revealJob",
+          jobId: job.id,
+          preferBrowserDownload: actionState === "done_browser",
+        });
+        if (res && !res.ok && res.error) {
+          showFeedback(res.error, true);
+        }
+      } catch {
+        showFeedback("Servis erişilemiyor.", true);
+      }
+    });
+    actsEl.appendChild(revealBtn);
+  }
+
+  if (actionState === "done_disk" || actionState === "done_browser" || actionState === "done_plain" || actionState === "terminal") {
+    const rmBtn = document.createElement("button");
+    rmBtn.type = "button";
+    rmBtn.className = "remove-btn";
+    rmBtn.textContent = "×";
+    rmBtn.title = "Listeden kaldır (indirilen dosya silinmez)";
+    rmBtn.addEventListener("click", async () => {
+      if (rmBtn.disabled) return;
+      rmBtn.disabled = true;
+      await runJobMutation(async (seq) => {
+        try {
+          const res = await chrome.runtime.sendMessage({ action: "clearJobs", jobId: job.id });
+          if (seq !== jobsRenderSeq) {
+            rmBtn.disabled = false;
+            return;
+          }
+          if (res?.ok) {
+            renderJobs(res.jobs || []);
+          } else {
+            rmBtn.disabled = false;
+            showFeedback(res?.error || "Kaldırılamadı.", true);
+          }
+        } catch {
+          rmBtn.disabled = false;
+        }
+      });
+    });
+    actsEl.appendChild(rmBtn);
+  }
+}
+
+function createJobItem(job) {
+  const item = document.createElement("div");
+  item.className = "job-item";
+  item.dataset.jobId = String(job.id);
+  item.dataset.actionState = "";
+
+  const top = document.createElement("div");
+  top.className = "job-top";
+
+  const name = document.createElement("span");
+  name.className = "job-name";
+
+  const tag = document.createElement("span");
+  tag.className = "job-tag";
+
+  top.appendChild(name);
+  top.appendChild(tag);
+
+  const bar = document.createElement("div");
+  bar.className = "job-bar";
+  const fill = document.createElement("div");
+  bar.appendChild(fill);
+
+  const meta = document.createElement("div");
+  meta.className = "job-meta";
+  const info = document.createElement("span");
+  info.className = "job-status-text";
+  const acts = document.createElement("span");
+  acts.className = "job-actions";
+  meta.appendChild(info);
+  meta.appendChild(acts);
+
+  item.appendChild(top);
+  item.appendChild(bar);
+  item.appendChild(meta);
+  return item;
+}
+
+function updateJobItem(item, job) {
+  const nameEl = item.querySelector(".job-name");
+  const tagEl = item.querySelector(".job-tag");
+  const barEl = item.querySelector(".job-bar");
+  const fillEl = barEl.firstElementChild;
+  const infoEl = item.querySelector(".job-status-text");
+  const actsEl = item.querySelector(".job-actions");
+
+  const nextName = job.title || job.filename || job.platform;
+  if (nameEl.textContent !== nextName) nameEl.textContent = nextName;
+  const nextTitle = job.filename || job.title || "";
+  if (nameEl.title !== nextTitle) nameEl.title = nextTitle;
+
+  const nextTag = jobTagText(job);
+  if (tagEl.textContent !== nextTag) tagEl.textContent = nextTag;
+
+  barEl.classList.toggle("done", job.status === "completed");
+  barEl.classList.toggle("err", job.status === "error" || job.status === "cancelled");
+  const pct = TERMINAL_STATUSES.has(job.status) ? 100 : Math.max(4, Math.min(100, job.progress || 0));
+  fillEl.style.width = `${pct}%`;
+
+  const nextStatus = statusLabel(job);
+  if (infoEl.textContent !== nextStatus) infoEl.textContent = nextStatus;
+
+  const nextActionState = computeActionState(job);
+  if (item.dataset.actionState !== nextActionState) {
+    item.dataset.actionState = nextActionState;
+    buildActionControls(actsEl, job, nextActionState);
+  }
+  if (nextActionState === "active") {
+    const etaEl = actsEl.querySelector(".job-eta");
+    if (etaEl) {
+      const etaText = computeEtaText(job);
+      etaEl.textContent = etaText;
+      etaEl.classList.toggle("hidden", !etaText);
+    }
+  }
+}
+
+function renderJobs(jobs) {
+  const list = Array.isArray(jobs) ? jobs : [];
+  lastRenderedJobs = list;
+
+  const hasClearable = list.some((j) => TERMINAL_STATUSES.has(j.status));
+  clearJobsBtn.classList.toggle("hidden", !hasClearable);
+  jobsCountEl.textContent = String(list.length);
+  jobsCountEl.classList.toggle("hidden", list.length === 0);
+
+  if (list.length === 0) {
+    if (!jobsListEl.querySelector(".empty")) {
+      jobsListEl.innerHTML = '<p class="empty">Henüz indirme yok.</p>';
+    }
+    return;
+  }
+
+  const emptyEl = jobsListEl.querySelector(".empty");
+  if (emptyEl) emptyEl.remove();
+
+  const visible = list.slice(0, 8);
+  const existingById = new Map();
+  for (const child of Array.from(jobsListEl.children)) {
+    if (child.dataset?.jobId) existingById.set(child.dataset.jobId, child);
+  }
+
+  const keepIds = new Set(visible.map((j) => String(j.id)));
+  for (const [id, node] of existingById.entries()) {
+    if (!keepIds.has(id)) {
+      node.remove();
+      existingById.delete(id);
+    }
+  }
+
+  let cursor = jobsListEl.firstElementChild;
+  for (const job of visible) {
+    const id = String(job.id);
+    let item = existingById.get(id);
+    if (!item) {
+      item = createJobItem(job);
+    }
+    updateJobItem(item, job);
+    if (item !== cursor) {
+      jobsListEl.insertBefore(item, cursor);
+    } else {
+      cursor = cursor.nextElementSibling;
+    }
+  }
+}
+
+async function refreshHealth() {
+  let res = null;
+  try {
+    res = await chrome.runtime.sendMessage({ action: "getHealth" });
+  } catch {
+    res = null;
+  }
+  const extVer = chrome.runtime.getManifest?.().version || "";
+  serviceOnline = Boolean(res?.ok);
+  if (serviceOnline) {
+    statusBadge.className = "status-pill online";
+    statusText.textContent = "Hazır";
+    offlineBanner.classList.add("hidden");
+    const d = res.data || {};
+    versionInfoEl.textContent = `v${extVer} · yt-dlp ${d.yt_dlp_version || "?"}`;
+    if (d.app_version && extVer && d.app_version !== extVer) {
+      versionBanner.textContent = `Sürüm farkı (Eklenti v${extVer} / Servis v${d.app_version}). chrome://extensions'tan Yenile (↻) basın.`;
+      versionBanner.classList.remove("hidden");
+    } else {
+      versionBanner.classList.add("hidden");
+      checkForAppUpdate();
+    }
+  } else {
+    statusBadge.className = "status-pill offline";
+    statusText.textContent = "Kapalı";
+    offlineBanner.classList.remove("hidden");
+    versionBanner.classList.add("hidden");
+    versionInfoEl.textContent = "Çevrimdışı";
+  }
+  setButtonsEnabled(canStartDownload());
+  return serviceOnline;
+}
+
+let updateCheckTriggered = false;
+async function checkForAppUpdate() {
+  if (updateCheckTriggered || !serviceOnline) return;
+  updateCheckTriggered = true;
+  try {
+    const res = await chrome.runtime.sendMessage({ action: "checkAppUpdate" });
+    if (!res?.ok || !res.data?.update_available) return;
+    const latest = res.data.latest_version || "";
+    versionBanner.textContent = "";
+    const msgSpan = document.createElement("span");
+    msgSpan.textContent = `Yeni sürüm mevcut (v${latest}) `;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "link-btn";
+    btn.style.marginLeft = "6px";
+    btn.textContent = "Şimdi Güncelle";
+    btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      btn.textContent = "İndiriliyor...";
+      try {
+        const upRes = await chrome.runtime.sendMessage({ action: "applyAppUpdate" });
+        if (upRes?.ok) {
+          versionBanner.textContent = `v${latest} kuruldu! chrome://extensions'tan Yenile (↻) basın veya tarayıcıyı yeniden açın.`;
+        } else {
+          btn.disabled = false;
+          btn.textContent = "Tekrar Dene";
+          showFeedback(upRes?.message || "Güncelleme başarısız.", true);
+        }
+      } catch {
+        btn.disabled = false;
+        btn.textContent = "Tekrar Dene";
+      }
+    });
+    versionBanner.appendChild(msgSpan);
+    versionBanner.appendChild(btn);
+    versionBanner.classList.remove("hidden");
+  } catch {
+    // Ignore offline/rate-limit errors silently
+  }
+}
+
+async function refreshJobs() {
+  if (mutationInFlight) return true;
+  const seq = ++jobsRenderSeq;
+  let res = null;
+  try {
+    res = await chrome.runtime.sendMessage({ action: "getJobs" });
+  } catch {
+    res = null;
+  }
+  if (mutationInFlight || seq !== jobsRenderSeq) return true;
+  if (res?.ok) {
+    const jobs = res.jobs || [];
+    renderJobs(jobs);
+    scheduleNextPoll(jobs);
+    return true;
+  }
+  // Keep existing rendered jobs during a single transient poll hiccup instead of wiping UI
+  if (!serviceOnline) {
+    renderJobs([]);
+    scheduleNextPoll([]);
+  } else if (hasActiveJobs(lastRenderedJobs)) {
+    scheduleNextPoll(lastRenderedJobs);
+  }
+  return false;
+}
+
+async function loadSettings() {
+  try {
+    const res = await chrome.runtime.sendMessage({ action: "getSettings" });
+    if (!res?.ok || !res.settings) return;
+    const s = res.settings;
+    saveModeEl.value = s.saveMode || "ask_now";
+    audioBitrateEl.value = String(s.audioBitrate || "320");
+    showFloatingEl.checked = s.showFloatingButton !== false;
+    discordLimitEl.checked = Boolean(s.discordLimit);
+    settingsLoaded = true;
+  } catch {
+    // Ignore
+  }
+}
+
+async function persistSettings(partial) {
+  try {
+    await chrome.runtime.sendMessage({ action: "saveSettings", settings: partial });
+  } catch {
+    // Ignore
+  }
+}
+
+async function resolveActiveVideoContext() {
+  if (!activeTab?.url) return null;
+  if (activeTab.id) {
+    try {
+      const res = await chrome.tabs.sendMessage(activeTab.id, { action: "getPageVideoContext" });
+      if (res?.ok && res.context?.url) {
+        return res.context;
+      }
+    } catch {
+      // Fall back to activeTab info
+    }
+  }
+  return { url: activeTab.url, title: activeTab.title || "", currentTime: 0 };
+}
+
+function setButtonsEnabled(enabled) {
+  for (const btn of formatButtons) btn.disabled = !enabled;
+  for (const pill of subPills) pill.disabled = !enabled;
+  for (const cell of fmtCells) cell.classList.toggle("disabled", !enabled);
+}
+
+async function initActiveTab() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  activeTab = tab || null;
+  const site = detectSite(activeTab?.url);
+  if (site) {
+    siteChip.dataset.site = site;
+    siteChipText.textContent = site;
+    tabTitleEl.textContent = activeTab.title || activeTab.url;
+    setButtonsEnabled(canStartDownload());
+    if (site === "Video" && activeTab?.id) {
+      try {
+        const sRes = await chrome.runtime.sendMessage({ action: "getCapturedStream", tabId: activeTab.id });
+        siteChipText.textContent = sRes?.hasStream ? "Video · Hazır" : "Video · Oynatın";
+      } catch {}
+    }
+    const ctx = await resolveActiveVideoContext();
+    if (ctx?.title) {
+      tabTitleEl.textContent = ctx.title;
+    }
+    if (site === "Blerp") {
+      const hasBlerpMedia = Boolean(ctx?.url && (ctx.url.includes("cdn.blerp.com/") || /\/soundbites\/|[?&]itemId=/i.test(ctx.url)));
+      siteChipText.textContent = hasBlerpMedia ? "Blerp · Hazır" : "Blerp · Karttan İndir";
+      setButtonsEnabled(canStartDownload());
+    }
+    updateUhdRow(ctx?.qualities);
+  } else {
+    siteChip.dataset.site = "none";
+    siteChipText.textContent = "Video Yok";
+    tabTitleEl.textContent = "Bir YouTube, X, Instagram, TikTok veya Blerp sayfası açın.";
+    updateUhdRow(null);
+    setButtonsEnabled(false);
+  }
+}
+
+async function runPopupDownload(
+  format,
+  { fps = null, audioBitrate = null, gifMode = null, clipDuration = null } = {}
+) {
+  if (!activeTab?.url || requestInFlight) return;
+  document.activeElement?.blur?.();
+  requestInFlight = true;
+  setButtonsEnabled(false);
+  const isUhd = format === "2160p" || format === "1440p";
+  const useDiscord = isUhd ? false : settingsLoaded ? Boolean(discordLimitEl.checked) : null;
+  const fmtDisp = formatDisplay(format);
+  let label =
+    format === "mp3"
+      ? `MP3 ${audioBitrate || audioBitrateEl.value}K`
+      : format === "gif"
+        ? "GIF"
+        : fps
+          ? `${fmtDisp} ${fps}FPS`
+          : fmtDisp;
+  if (useDiscord) label += " · <10MB";
+
+  showFeedback(
+    saveModeEl.value === "ask_now"
+      ? `Kayıt yeri açılıyor (${label})...`
+      : `${label} başlatılıyor...`
+  );
+  try {
+    const ctx = await resolveActiveVideoContext();
+    const clipStart =
+      gifMode === "now" || (format === "gif" && !gifMode)
+        ? Number(ctx?.currentTime || 0)
+        : gifMode === "start" || gifMode === "full"
+          ? 0
+          : null;
+    const res = await chrome.runtime.sendMessage({
+      action: "startDownload",
+      url: ctx?.url || activeTab.url,
+      format,
+      fps,
+      audioBitrate,
+      discordLimit: useDiscord,
+      clipStart,
+      clipDuration: format === "gif" ? clipDuration || 15 : null,
+      imageUrl: ctx?.imageUrl || null,
+      title: ctx?.title || activeTab.title || "",
+      tabId: activeTab.id,
+      quietToast: true,
+    });
+    if (!res?.ok) {
+      showFeedback(res?.error || "İndirme başlatılamadı.", true);
+    } else if (res.status === "cancelled") {
+      showFeedback("İptal edildi.");
+    } else {
+      showFeedback(`Başlatıldı: ${label}`);
+    }
+    await refreshJobs();
+  } catch {
+    showFeedback("Servis ile iletişim kurulamadı.", true);
+  } finally {
+    requestInFlight = false;
+    setButtonsEnabled(canStartDownload());
+  }
+}
+
+for (const btn of formatButtons) {
+  btn.addEventListener("click", () => runPopupDownload(btn.dataset.format));
+}
+
+for (const pill of subPills) {
+  pill.addEventListener("click", (e) => {
+    e.stopPropagation();
+    runPopupDownload(pill.dataset.format, {
+      fps: pill.dataset.fps ? Number(pill.dataset.fps) : null,
+      audioBitrate: pill.dataset.bitrate || null,
+      gifMode: pill.dataset.gifMode || null,
+      clipDuration: pill.dataset.duration ? Number(pill.dataset.duration) : null,
+    });
+  });
+}
+
+saveModeEl.addEventListener("change", () => persistSettings({ saveMode: saveModeEl.value }));
+audioBitrateEl.addEventListener("change", () => persistSettings({ audioBitrate: audioBitrateEl.value }));
+showFloatingEl.addEventListener("change", () =>
+  persistSettings({ showFloatingButton: showFloatingEl.checked })
+);
+discordLimitEl.addEventListener("change", () =>
+  persistSettings({ discordLimit: discordLimitEl.checked })
+);
+
+clearJobsBtn.addEventListener("click", async () => {
+  if (clearJobsBtn.disabled) return;
+  clearJobsBtn.disabled = true;
+  try {
+    await runJobMutation(async (seq) => {
+      try {
+        const res = await chrome.runtime.sendMessage({ action: "clearJobs" });
+        if (seq !== jobsRenderSeq) return;
+        if (res?.ok) {
+          renderJobs(res.jobs || []);
+          if (res.removed > 0) {
+            showFeedback(`${res.removed} kayıt listeden temizlendi.`);
+          }
+        } else {
+          showFeedback(res?.error || "Liste temizlenemedi.", true);
+        }
+      } catch {
+        showFeedback("Servis kapalı.", true);
+      }
+    });
+  } finally {
+    clearJobsBtn.disabled = false;
+  }
+});
+
+refreshJobsBtn.addEventListener("click", async () => {
+  refreshJobsBtn.disabled = true;
+  refreshJobsBtn.textContent = "...";
+  try {
+    const [online] = await Promise.all([refreshHealth(), initActiveTab()]);
+    await refreshJobs();
+    refreshJobsBtn.textContent = online ? "✓" : "Yenile";
+    if (!online) {
+      showFeedback("Arka plan servisi kapalı.", true);
+    }
+  } finally {
+    setTimeout(() => {
+      refreshJobsBtn.textContent = "Yenile";
+      refreshJobsBtn.disabled = false;
+    }, 650);
+  }
+});
+
+updateBtn.addEventListener("click", async () => {
+  updateBtn.disabled = true;
+  updateBtn.textContent = "Güncelleniyor...";
+  updateFeedback.classList.add("hidden");
+  try {
+    const res = await chrome.runtime.sendMessage({ action: "updateYtDlp" });
+    showFeedback(res?.message || "Tamamlandı.", !res?.ok, updateFeedback);
+  } catch {
+    showFeedback("Güncelleme sırasında bağlantı kesildi.", true, updateFeedback);
+  } finally {
+    updateBtn.disabled = false;
+    updateBtn.textContent = "yt-dlp Güncelle";
+    await refreshHealth();
+  }
+});
+
+if (chrome.storage?.onChanged) {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local" || !changes.settings?.newValue) return;
+    const s = changes.settings.newValue;
+    if (s.saveMode) saveModeEl.value = s.saveMode;
+    if (s.audioBitrate) audioBitrateEl.value = String(s.audioBitrate);
+    if (typeof s.showFloatingButton === "boolean") showFloatingEl.checked = s.showFloatingButton;
+    if (typeof s.discordLimit === "boolean") discordLimitEl.checked = s.discordLimit;
+  });
+}
+
+(async () => {
+  await Promise.all([initActiveTab(), loadSettings(), refreshHealth(), refreshJobs()]);
+})();
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    document.activeElement?.blur?.();
+  }
+});
+
+window.addEventListener("unload", () => {
+  stopPollTimer();
+});
