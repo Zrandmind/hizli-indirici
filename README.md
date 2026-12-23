@@ -1,9 +1,14 @@
 # Hızlı İndirici (`v2.4.1`)
 
-Chrome, Edge, Brave, Opera, Vivaldi ve Helium dahil tüm Chromium tarayıcılar için tek dosyalık (`HizliIndirici.exe`, ~195 KB) yerel indirme motoru, minimal mat koyu (Obsidian Graphite) arayüz ve platformlarla birebir uyumlu canlı ilerleme animasyonlu tarayıcı eklentisi.
+YouTube, X, Instagram ve TikTok'tan video indirmek için bir tarayıcı eklentisi. Videonun altındaki butona basıyorsun, MP3, MP4 ya da GIF olarak iniyor.
 
-**Desteklenen platformlar:** YouTube (Video, Shorts & Canlı Yayın kaydı), X (Twitter), Instagram (Reels & Gönderi), TikTok — her platformun kendi aksiyon çubuğuna uyumlu buton ve canlı `%` indirme animasyonu.
-**Formatlar:** `MP3` (`320 / 256 / 192 / 128 kbps`), `MP4` (`4K / 2K` sadece destekleyen videolarda otomatik, `1080p / 720p` — `60 / 45 / 30 FPS`, `480p`, `360p`), `GIF` (aktif saniyeden kesme dahil), isteğe bağlı **Discord `<10 MB`** sıkıştırma, uzun yüksek kaliteli videolarda anti-throttle koruması, tahmini kalan süre (ETA), canlı **İptal** ve tek tık liste temizleme.
+Chrome, Edge, Brave ve diğer Chromium tarayıcılarda çalışır. Windows için, Python kurmana gerek yok.
+
+## Neler yapıyor
+- MP3 (128-320 kbps)
+- MP4 (360p'den 4K'ya, video destekliyorsa)
+- GIF (istediğin saniyeden kesebiliyorsun)
+- İstersen Discord için 10 MB altına sıkıştırıyor
 
 ---
 
