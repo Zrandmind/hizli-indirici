@@ -1,4 +1,4 @@
-# Hızlı İndirici (`v2.4.0`)
+# Hızlı İndirici (`v2.4.1`)
 
 Chrome, Edge, Brave, Opera, Vivaldi ve Helium dahil tüm Chromium tarayıcılar için tek dosyalık (`HizliIndirici.exe`, ~195 KB) yerel indirme motoru, minimal mat koyu (Obsidian Graphite) arayüz ve platformlarla birebir uyumlu canlı ilerleme animasyonlu tarayıcı eklentisi.
 
