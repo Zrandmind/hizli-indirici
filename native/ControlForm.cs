@@ -1082,38 +1082,50 @@ namespace HizliIndirici
             return b;
         }
 
+        private static bool SetClipboardTextSafe(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            try
+            {
+                Clipboard.SetDataObject(text, true, 6, 50);
+                return true;
+            }
+            catch
+            {
+                try { Clipboard.SetText(text); return true; } catch { return false; }
+            }
+        }
+
         private void HandleOpenBrowserAndCopyUrl()
         {
             BrowserInfo bi = _browserCombo.SelectedItem as BrowserInfo;
             string url = (bi != null && !string.IsNullOrEmpty(bi.ExtensionsUrl)) ? bi.ExtensionsUrl : "chrome://extensions";
-            try { Clipboard.SetText(url); } catch { }
+            SetClipboardTextSafe(url);
 
             bool launched = bi != null && !string.IsNullOrEmpty(bi.ExePath) && InstallerAndUpdater.LaunchBrowser(bi);
             _step1Hint.ForeColor = UiTheme.Accent;
             _step1Hint.Text = launched
-                ? string.Format("\u2713 '{0}' panoya kopyaland\u0131 ve {1} a\u00e7\u0131ld\u0131! Adres \u00e7ubu\u011funa Ctrl+V \u2192 Enter yap, sa\u011f \u00fcstten Geli\u015ftirici modu'nu a\u00e7.", url, bi.Name)
-                : string.Format("\u2713 '{0}' panoya kopyaland\u0131! Taray\u0131c\u0131n\u0131n adres \u00e7ubu\u011funa Ctrl+V \u2192 Enter yap ve Geli\u015ftirici modu'nu a\u00e7.", url);
+                ? string.Format("\u2713 Kopyaland\u0131: {0}  ({1} a\u00e7\u0131ld\u0131 \u2014 Ctrl+V \u2192 Enter yap, Geli\u015ftirici modu'nu a\u00e7)", url, bi.Name)
+                : string.Format("\u2713 Kopyaland\u0131: {0}  (Adres \u00e7ubu\u011funa Ctrl+V \u2192 Enter yap, Geli\u015ftirici modu'nu a\u00e7)", url);
         }
 
         private void HandleShowFolderForDragDrop()
         {
-            try { Clipboard.SetText(AppConfig.ExtensionDir); } catch { }
+            SetClipboardTextSafe(AppConfig.ExtensionDir);
             bool opened = InstallerAndUpdater.OpenExtensionFolderSelected();
             _step2Hint.ForeColor = UiTheme.Accent;
             _step2Hint.Text = opened
-                ? "\u2713 'extension' klas\u00f6r\u00fc se\u00e7ili olarak a\u00e7\u0131ld\u0131 (ve yolu kopyaland\u0131). O klas\u00f6r\u00fc taray\u0131c\u0131daki eklentiler sayfas\u0131na s\u00fcr\u00fckle-b\u0131rak!"
-                : "Klas\u00f6r a\u00e7\u0131lamad\u0131. Yol panoya kopyaland\u0131: " + AppConfig.ExtensionDir;
+                ? "\u2713 'extension' klas\u00f6r\u00fc a\u00e7\u0131ld\u0131 ve yolu kopyaland\u0131 \u2014 klas\u00f6r\u00fc taray\u0131c\u0131ya s\u00fcr\u00fckle-b\u0131rak."
+                : "Klas\u00f6r a\u00e7\u0131lamad\u0131. Yol kopyaland\u0131: " + AppConfig.ExtensionDir;
         }
 
         private void HandleCopyDirOnly()
         {
-            try
+            if (SetClipboardTextSafe(AppConfig.ExtensionDir))
             {
-                Clipboard.SetText(AppConfig.ExtensionDir);
                 _step2Hint.ForeColor = UiTheme.Accent;
-                _step2Hint.Text = "\u2713 Klas\u00f6r yolu kopyaland\u0131! Taray\u0131c\u0131da 'Paketlenmemi\u015f \u00f6\u011fe y\u00fckle' \u2192 Ctrl+V \u2192 Enter yapabilirsin.";
+                _step2Hint.Text = "\u2713 Klas\u00f6r yolu kopyaland\u0131 \u2014 'Paketlenmemi\u015f \u00f6\u011fe y\u00fckle' \u2192 Ctrl+V \u2192 Enter.";
             }
-            catch { }
         }
 
         private void InitConnectionBaseline()
