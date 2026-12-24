@@ -465,11 +465,25 @@ function renderAppUpdateBanner(message, buttonLabel, targetVersion = "") {
       const upRes = await chrome.runtime.sendMessage({ action: "applyAppUpdate" });
       if (upRes?.ok) {
         const verLabel = targetVersion ? `v${targetVersion}` : "Yeni sürüm";
-        versionBanner.textContent = `${verLabel} kuruluyor... Servis birkaç saniye içinde yenilenecek.`;
-        setTimeout(() => {
-          updateCheckTriggered = false;
-          refreshHealth();
-        }, 3500);
+        versionBanner.textContent = `${verLabel} kuruluyor... Servis yeniden başlatılıyor...`;
+        const pollUntil = Date.now() + 18000;
+        const pollRestart = async () => {
+          try {
+            const h = await chrome.runtime.sendMessage({ action: "getHealth" });
+            if (h?.ok && (!targetVersion || h.data?.app_version === targetVersion || Date.now() > pollUntil - 6000)) {
+              updateCheckTriggered = false;
+              await refreshHealth();
+              return;
+            }
+          } catch {}
+          if (Date.now() < pollUntil) {
+            setTimeout(pollRestart, 1000);
+          } else {
+            updateCheckTriggered = false;
+            await refreshHealth();
+          }
+        };
+        setTimeout(pollRestart, 1800);
       } else {
         btn.disabled = false;
         btn.textContent = "Tekrar Dene";

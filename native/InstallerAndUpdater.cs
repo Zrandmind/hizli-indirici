@@ -468,20 +468,38 @@ namespace HizliIndirici
             string svcArgs = AppConfig.Port == AppConfig.DefaultPort
                 ? "--service"
                 : string.Format("--port {0} --service", AppConfig.Port);
-            ProcessStartInfo psi = new ProcessStartInfo(targetExe, svcArgs);
-            psi.UseShellExecute = false;
-            psi.CreateNoWindow = true;
-            psi.WorkingDirectory = Path.GetDirectoryName(targetExe) ?? AppConfig.InstallDir;
-            using (Process p = Process.Start(psi)) { }
 
-            if (!wait) return true;
-            DateTime deadline = DateTime.UtcNow.AddSeconds(8.0);
-            while (DateTime.UtcNow < deadline)
+            int maxLaunches = wait ? 3 : 1;
+            for (int launch = 0; launch < maxLaunches; launch++)
             {
-                if (IsServiceHealthy(800)) return true;
-                Thread.Sleep(200);
+                ProcessStartInfo psi = new ProcessStartInfo(targetExe, svcArgs);
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                psi.WorkingDirectory = Path.GetDirectoryName(targetExe) ?? AppConfig.InstallDir;
+                Process spawned = Process.Start(psi);
+                if (!wait)
+                {
+                    if (spawned != null) spawned.Dispose();
+                    return true;
+                }
+
+                try
+                {
+                    DateTime deadline = DateTime.UtcNow.AddSeconds(5.0);
+                    while (DateTime.UtcNow < deadline)
+                    {
+                        if (IsServiceHealthy(800)) return true;
+                        if (spawned != null && spawned.HasExited) break;
+                        Thread.Sleep(200);
+                    }
+                }
+                finally
+                {
+                    if (spawned != null) spawned.Dispose();
+                }
+                Thread.Sleep(350);
             }
-            return false;
+            return IsServiceHealthy(800);
         }
 
         private static void ReplaceFileAtomic(string tempSource, string targetPath)

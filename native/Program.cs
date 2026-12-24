@@ -155,7 +155,18 @@ namespace HizliIndirici
                 });
 
                 // Exclusive bind FIRST before touching logs, temp folders, or accepting requests!
-                if (!server.TryBind())
+                // Retry briefly (up to ~2s) so self-update never races the exiting old service's socket release.
+                bool bound = false;
+                for (int attempt = 0; attempt < 8; attempt++)
+                {
+                    if (server.TryBind())
+                    {
+                        bound = true;
+                        break;
+                    }
+                    Thread.Sleep(250);
+                }
+                if (!bound)
                 {
                     manager.Shutdown();
                     return 0;
