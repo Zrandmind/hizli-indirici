@@ -229,7 +229,9 @@ namespace HizliIndirici
                 {
                     if (key == null) return false;
                     object val = key.GetValue(AppConfig.RegValueName);
-                    return val != null && !string.IsNullOrWhiteSpace(val.ToString());
+                    string s = val != null ? val.ToString() : "";
+                    return !string.IsNullOrWhiteSpace(s)
+                        && s.IndexOf("--service", StringComparison.OrdinalIgnoreCase) >= 0;
                 }
             }
             catch

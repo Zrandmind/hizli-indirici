@@ -32,7 +32,7 @@ def _get_dotnet_local_appdata() -> str:
     return os.environ.get("LOCALAPPDATA", "")
 
 PORT = 17899
-EXPECTED_VERSION = "2.4.1"
+EXPECTED_VERSION = "2.4.2"
 ALLOWED_EXTENSION_ID = "oegdipinjjlamaaefnaiinbdbdiiieoo"
 ALLOWED_ORIGIN = f"chrome-extension://{ALLOWED_EXTENSION_ID}"
 ROGUE_EXT_ORIGIN = "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"

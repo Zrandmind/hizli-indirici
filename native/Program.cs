@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace HizliIndirici
 {
@@ -57,6 +58,16 @@ namespace HizliIndirici
 
         [DllImport("user32.dll")]
         private static extern bool SetProcessDPIAware();
+
+        [DllImport("kernel32.dll")]
+        private static extern int UnregisterApplicationRestart();
+
+        private static void OptOutWindowsRestart()
+        {
+            // Prevent Windows 10/11 "Automatically save my restartable apps" from relaunching
+            // HizliIndirici.exe WITHOUT --service (opening ControlForm) on next sign-in.
+            try { UnregisterApplicationRestart(); } catch { }
+        }
 
         private static void EnableHighDpi()
         {
@@ -170,6 +181,17 @@ namespace HizliIndirici
                 warm.IsBackground = true;
                 warm.Start();
 
+                SessionEndingEventHandler onSessionEnding = delegate(object s, SessionEndingEventArgs e)
+                {
+                    try
+                    {
+                        if (server != null) server.CloseActiveDialogIfAny();
+                        uiHost.RequestExit();
+                    }
+                    catch { }
+                };
+                SystemEvents.SessionEnding += onSessionEnding;
+
                 try
                 {
                     // Run real Win32 STA message pump on Main (0% idle CPU, zero WinForms/COM SaveFileDialog deadlocks!)
@@ -177,6 +199,7 @@ namespace HizliIndirici
                 }
                 finally
                 {
+                    SystemEvents.SessionEnding -= onSessionEnding;
                     server.Stop();
                     manager.Shutdown();
                     RemovePidFile();
@@ -190,6 +213,7 @@ namespace HizliIndirici
         public static int Main(string[] args)
         {
             EnableHighDpi();
+            OptOutWindowsRestart();
             InstallerAndUpdater.ConfigureTls();
 
             string cmd = "";
