@@ -436,6 +436,55 @@ function renderJobs(jobs) {
   }
 }
 
+function compareVersions(a, b) {
+  const pa = String(a || "").replace(/^v/i, "").split(".").map((x) => parseInt(x, 10) || 0);
+  const pb = String(b || "").replace(/^v/i, "").split(".").map((x) => parseInt(x, 10) || 0);
+  const n = Math.max(pa.length, pb.length);
+  for (let i = 0; i < n; i++) {
+    const da = pa[i] || 0;
+    const db = pb[i] || 0;
+    if (da !== db) return da > db ? 1 : -1;
+  }
+  return 0;
+}
+
+function renderAppUpdateBanner(message, buttonLabel, targetVersion = "") {
+  versionBanner.textContent = "";
+  const msgSpan = document.createElement("span");
+  msgSpan.textContent = message + " ";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "link-btn";
+  btn.style.marginLeft = "6px";
+  btn.textContent = buttonLabel;
+  btn.addEventListener("click", async () => {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = "İndiriliyor...";
+    try {
+      const upRes = await chrome.runtime.sendMessage({ action: "applyAppUpdate" });
+      if (upRes?.ok) {
+        const verLabel = targetVersion ? `v${targetVersion}` : "Yeni sürüm";
+        versionBanner.textContent = `${verLabel} kuruluyor... Servis birkaç saniye içinde yenilenecek.`;
+        setTimeout(() => {
+          updateCheckTriggered = false;
+          refreshHealth();
+        }, 3500);
+      } else {
+        btn.disabled = false;
+        btn.textContent = "Tekrar Dene";
+        showFeedback(upRes?.message || "Güncelleme başarısız.", true);
+      }
+    } catch {
+      btn.disabled = false;
+      btn.textContent = "Tekrar Dene";
+    }
+  });
+  versionBanner.appendChild(msgSpan);
+  versionBanner.appendChild(btn);
+  versionBanner.classList.remove("hidden");
+}
+
 async function refreshHealth() {
   let res = null;
   try {
@@ -452,8 +501,17 @@ async function refreshHealth() {
     const d = res.data || {};
     versionInfoEl.textContent = `v${extVer} · yt-dlp ${d.yt_dlp_version || "?"}`;
     if (d.app_version && extVer && d.app_version !== extVer) {
-      versionBanner.textContent = `Sürüm farkı (Eklenti v${extVer} / Servis v${d.app_version}). chrome://extensions'tan Yenile (↻) basın.`;
-      versionBanner.classList.remove("hidden");
+      if (compareVersions(extVer, d.app_version) > 0) {
+        renderAppUpdateBanner(
+          `Servis eski (v${d.app_version} → v${extVer}).`,
+          "Servisi Güncelle",
+          extVer
+        );
+        checkForAppUpdate();
+      } else {
+        versionBanner.textContent = `Sürüm farkı (Eklenti v${extVer} / Servis v${d.app_version}). chrome://extensions'tan Yenile (↻) basın.`;
+        versionBanner.classList.remove("hidden");
+      }
     } else {
       versionBanner.classList.add("hidden");
       checkForAppUpdate();
@@ -477,35 +535,7 @@ async function checkForAppUpdate() {
     const res = await chrome.runtime.sendMessage({ action: "checkAppUpdate" });
     if (!res?.ok || !res.data?.update_available) return;
     const latest = res.data.latest_version || "";
-    versionBanner.textContent = "";
-    const msgSpan = document.createElement("span");
-    msgSpan.textContent = `Yeni sürüm mevcut (v${latest}) `;
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "link-btn";
-    btn.style.marginLeft = "6px";
-    btn.textContent = "Şimdi Güncelle";
-    btn.addEventListener("click", async () => {
-      if (btn.disabled) return;
-      btn.disabled = true;
-      btn.textContent = "İndiriliyor...";
-      try {
-        const upRes = await chrome.runtime.sendMessage({ action: "applyAppUpdate" });
-        if (upRes?.ok) {
-          versionBanner.textContent = `v${latest} kuruldu! chrome://extensions'tan Yenile (↻) basın veya tarayıcıyı yeniden açın.`;
-        } else {
-          btn.disabled = false;
-          btn.textContent = "Tekrar Dene";
-          showFeedback(upRes?.message || "Güncelleme başarısız.", true);
-        }
-      } catch {
-        btn.disabled = false;
-        btn.textContent = "Tekrar Dene";
-      }
-    });
-    versionBanner.appendChild(msgSpan);
-    versionBanner.appendChild(btn);
-    versionBanner.classList.remove("hidden");
+    renderAppUpdateBanner(`Yeni sürüm mevcut (v${latest})`, "Şimdi Güncelle", latest);
   } catch {
     // Ignore offline/rate-limit errors silently
   }
