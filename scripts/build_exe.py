@@ -83,6 +83,13 @@ def verify_version_sync() -> str:
     expected = f'AppVersion = "{ext_ver}"'
     if expected not in models_src:
         raise RuntimeError(f"Surum uyumsuzlugu! manifest.json={ext_ver}, Models.cs icinde '{expected}' bulunamadi.")
+    readme_path = os.path.join(ROOT, "README.md")
+    if os.path.isfile(readme_path):
+        with open(readme_path, encoding="utf-8") as fh:
+            readme_src = fh.read()
+        expected_readme = f"(`v{ext_ver}`)"
+        if expected_readme not in readme_src:
+            raise RuntimeError(f"Surum uyumsuzlugu! README.md icinde '{expected_readme}' bulunamadi.")
     return ext_ver
 
 
