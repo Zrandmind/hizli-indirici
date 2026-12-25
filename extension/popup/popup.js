@@ -523,7 +523,10 @@ async function refreshHealth() {
         );
         checkForAppUpdate();
       } else {
-        versionBanner.textContent = `Sürüm farkı (Eklenti v${extVer} / Servis v${d.app_version}). chrome://extensions'tan Yenile (↻) basın.`;
+        const reloadHint = location.protocol === "moz-extension:"
+          ? "about:debugging'ten Yeniden Yükle basın."
+          : "chrome://extensions'tan Yenile (↻) basın.";
+        versionBanner.textContent = `Sürüm farkı (Eklenti v${extVer} / Servis v${d.app_version}). ${reloadHint}`;
         versionBanner.classList.remove("hidden");
       }
     } else {

@@ -1,0 +1,79 @@
+{
+  "manifest_version": 3,
+  "name": "Hızlı İndirici — YouTube, X, Instagram, TikTok, Blerp",
+  "version": "2.4.8",
+  "description": "YouTube, X, Instagram, TikTok ve Blerp içeriklerini tek tıkla MP3, MP4 (4K/2K/1080p/720p/480p/360p) ve GIF olarak indirir.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "hizli-indirici@zrandmind.github.io",
+      "strict_min_version": "128.0"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Hızlı İndirici",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "permissions": [
+    "tabs",
+    "storage",
+    "contextMenus",
+    "notifications",
+    "downloads",
+    "cookies",
+    "alarms",
+    "webRequest"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:17890/*",
+    "*://*.youtube.com/*",
+    "*://youtu.be/*",
+    "*://*.x.com/*",
+    "*://*.twitter.com/*",
+    "*://*.instagram.com/*",
+    "*://*.tiktok.com/*",
+    "*://*.blerp.com/*",
+    "*://*.watchseries.bar/*",
+    "https://*/*",
+    "http://*/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.youtube.com/*",
+        "*://*.x.com/*",
+        "*://*.twitter.com/*",
+        "*://*.instagram.com/*",
+        "*://*.tiktok.com/*",
+        "*://*.blerp.com/*"
+      ],
+      "css": ["content.css"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["*://*.youtube.com/*"],
+      "js": ["yt_probe.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["*://*.blerp.com/*"],
+      "js": ["blerp_probe.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    }
+  ]
+}

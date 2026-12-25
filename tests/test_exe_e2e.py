@@ -32,7 +32,7 @@ def _get_dotnet_local_appdata() -> str:
     return os.environ.get("LOCALAPPDATA", "")
 
 PORT = 17899
-EXPECTED_VERSION = "2.4.7"
+EXPECTED_VERSION = "2.4.8"
 ALLOWED_EXTENSION_ID = "oegdipinjjlamaaefnaiinbdbdiiieoo"
 ALLOWED_ORIGIN = f"chrome-extension://{ALLOWED_EXTENSION_ID}"
 ROGUE_EXT_ORIGIN = "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -1140,7 +1140,7 @@ class TestNativeExeHttpSecurityAndLifecycle(unittest.TestCase):
             s.close()
 
     def test_evil_and_rogue_extension_origins_blocked(self) -> None:
-        for bad in ("https://evil.com", ROGUE_EXT_ORIGIN):
+        for bad in ("https://evil.com", ROGUE_EXT_ORIGIN, "moz-extension://evil", "moz-extension://12345"):
             for method, path in [
                 ("GET", "/api/health"),
                 ("GET", "/api/jobs"),
@@ -1177,6 +1177,22 @@ class TestNativeExeHttpSecurityAndLifecycle(unittest.TestCase):
             "GET",
             "/api/jobs",
             {"Host": f"127.0.0.1:{PORT}", "Origin": ALLOWED_ORIGIN, "X-App-Client": "hizli-indirici"},
+        )
+        self.assertEqual(code, 200)
+        self.assertTrue(json.loads(data.decode("utf-8"))["ok"])
+
+        moz_origin = "moz-extension://12345678-1234-4123-8123-123456789abc"
+        code, hdrs, _ = self._req(
+            "OPTIONS",
+            "/api/download",
+            {"Host": f"127.0.0.1:{PORT}", "Origin": moz_origin},
+        )
+        self.assertEqual(code, 204)
+        self.assertEqual(hdrs.get("access-control-allow-origin"), moz_origin)
+        code, _, data = self._req(
+            "GET",
+            "/api/jobs",
+            {"Host": f"127.0.0.1:{PORT}", "Origin": moz_origin, "X-App-Client": "hizli-indirici"},
         )
         self.assertEqual(code, 200)
         self.assertTrue(json.loads(data.decode("utf-8"))["ok"])

@@ -25,8 +25,11 @@ namespace HizliIndirici
 
         private PillLabel _connBadge;
         private ComboBox _browserCombo;
+        private Label _s1Title;
+        private Label _s2Title;
         private Label _step1Hint;
         private Label _step2Hint;
+        private ModernButton _btnShowFolder;
         private Label _liveFooter;
         private ModernButton _btnDone;
 
@@ -116,15 +119,15 @@ namespace HizliIndirici
             card1.Size = new Size(440, 140);
             Controls.Add(card1);
 
-            Label s1Title = new Label();
-            s1Title.Text = "1. Taray\u0131c\u0131da Eklentiler sayfas\u0131n\u0131 a\u00e7 ve 'Geli\u015ftirici modu'nu a\u00e7";
-            s1Title.Font = _fStep;
-            s1Title.ForeColor = UiTheme.Text;
-            s1Title.BackColor = UiTheme.Card;
-            s1Title.AutoEllipsis = true;
-            s1Title.Location = new Point(14, 12);
-            s1Title.Size = new Size(412, 22);
-            card1.Controls.Add(s1Title);
+            _s1Title = new Label();
+            _s1Title.Text = "1. Taray\u0131c\u0131da Eklentiler sayfas\u0131n\u0131 a\u00e7 ve 'Geli\u015ftirici modu'nu a\u00e7";
+            _s1Title.Font = _fStep;
+            _s1Title.ForeColor = UiTheme.Text;
+            _s1Title.BackColor = UiTheme.Card;
+            _s1Title.AutoEllipsis = true;
+            _s1Title.Location = new Point(14, 12);
+            _s1Title.Size = new Size(412, 22);
+            card1.Controls.Add(_s1Title);
 
             _browserCombo = new ComboBox();
             _browserCombo.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -135,10 +138,11 @@ namespace HizliIndirici
             _browserCombo.Location = new Point(14, 40);
             _browserCombo.Size = new Size(162, 26);
 
-            List<BrowserInfo> browsers = InstallerAndUpdater.DetectChromiumBrowsers();
+            List<BrowserInfo> browsers = InstallerAndUpdater.DetectInstalledBrowsers();
             foreach (BrowserInfo bi in browsers) _browserCombo.Items.Add(bi);
             if (_browserCombo.Items.Count == 0)
-                _browserCombo.Items.Add(new BrowserInfo { Name = "Varsay\u0131lan Taray\u0131c\u0131", ExePath = null, ExtensionsUrl = "chrome://extensions" });
+                _browserCombo.Items.Add(new BrowserInfo { Name = "Varsay\u0131lan Taray\u0131c\u0131", ExePath = null, ExtensionsUrl = "chrome://extensions", IsGecko = false });
+            _browserCombo.SelectedIndexChanged += delegate { UpdateWizardModeForBrowser(); };
             _browserCombo.SelectedIndex = 0;
             card1.Controls.Add(_browserCombo);
 
@@ -160,19 +164,19 @@ namespace HizliIndirici
             card2.Size = new Size(440, 140);
             Controls.Add(card2);
 
-            Label s2Title = new Label();
-            s2Title.Text = "2. 'extension' klas\u00f6r\u00fcn\u00fc eklentiler sayfas\u0131na S\u00dcR\u00dcKLE-BIRAK";
-            s2Title.Font = _fStep;
-            s2Title.ForeColor = UiTheme.Text;
-            s2Title.BackColor = UiTheme.Card;
-            s2Title.AutoEllipsis = true;
-            s2Title.Location = new Point(14, 12);
-            s2Title.Size = new Size(412, 22);
-            card2.Controls.Add(s2Title);
+            _s2Title = new Label();
+            _s2Title.Text = "2. 'extension' klas\u00f6r\u00fcn\u00fc eklentiler sayfas\u0131na S\u00dcR\u00dcKLE-BIRAK";
+            _s2Title.Font = _fStep;
+            _s2Title.ForeColor = UiTheme.Text;
+            _s2Title.BackColor = UiTheme.Card;
+            _s2Title.AutoEllipsis = true;
+            _s2Title.Location = new Point(14, 12);
+            _s2Title.Size = new Size(412, 22);
+            card2.Controls.Add(_s2Title);
 
-            ModernButton btnShowFolder = MakeWizardButton("extension Klas\u00f6r\u00fcn\u00fc G\u00f6ster (S\u00fcr\u00fckle-B\u0131rak)", new Point(14, 38), new Size(294, 34), true);
-            btnShowFolder.Click += delegate { HandleShowFolderForDragDrop(); };
-            card2.Controls.Add(btnShowFolder);
+            _btnShowFolder = MakeWizardButton("extension Klas\u00f6r\u00fcn\u00fc G\u00f6ster (S\u00fcr\u00fckle-B\u0131rak)", new Point(14, 38), new Size(294, 34), true);
+            _btnShowFolder.Click += delegate { HandleShowFolderForDragDrop(); };
+            card2.Controls.Add(_btnShowFolder);
 
             ModernButton btnCopyDir = MakeWizardButton("Yolu Kopyala", new Point(316, 38), new Size(110, 34), false);
             btnCopyDir.Click += delegate { HandleCopyDirOnly(); };
@@ -199,6 +203,37 @@ namespace HizliIndirici
             _btnDone = MakeWizardButton("Kapat", new Point(346, 360), new Size(114, 34), false);
             _btnDone.Click += delegate { Close(); };
             Controls.Add(_btnDone);
+            UpdateWizardModeForBrowser();
+        }
+
+        private bool IsSelectedBrowserGecko()
+        {
+            BrowserInfo bi = _browserCombo != null ? _browserCombo.SelectedItem as BrowserInfo : null;
+            return bi != null && bi.IsGecko;
+        }
+
+        private void UpdateWizardModeForBrowser()
+        {
+            if (_s1Title == null || _s2Title == null || _step1Hint == null || _step2Hint == null || _btnShowFolder == null) return;
+            _step1Hint.ForeColor = UiTheme.Muted;
+            _step2Hint.ForeColor = UiTheme.Muted;
+            if (IsSelectedBrowserGecko())
+            {
+                _s1Title.Text = "1. Taray\u0131c\u0131da about:debugging sayfas\u0131n\u0131 a\u00e7";
+                _step1Hint.Text = "Butona bas\u0131nca about:debugging#/runtime/this-firefox panoya kopyalan\u0131r: adres \u00e7ubu\u011funa Ctrl+V \u2192 Enter yap.";
+                _s2Title.Text = "2. 'Ge\u00e7ici Eklenti Y\u00fckle' ile manifest.json dosyas\u0131n\u0131 se\u00e7";
+                _btnShowFolder.Text = "Firefox manifest.json G\u00f6ster";
+                _step2Hint.Text = "Sayfada 'Ge\u00e7ici Eklenti Y\u00fckle...' butonuna bas ve a\u00e7\u0131lan 'extension-firefox\\manifest.json' dosyas\u0131n\u0131 se\u00e7 (Ctrl+V ile yolu yap\u0131\u015ft\u0131rabilirsin).";
+            }
+            else
+            {
+                _s1Title.Text = "1. Taray\u0131c\u0131da Eklentiler sayfas\u0131n\u0131 a\u00e7 ve 'Geli\u015ftirici modu'nu a\u00e7";
+                _step1Hint.Text = "Butona bas\u0131nca eklenti adresi panoya kopyalan\u0131r: adres \u00e7ubu\u011funa Ctrl+V \u2192 Enter yap, sa\u011f \u00fcstten 'Geli\u015ftirici modu'nu a\u00e7.";
+                _s2Title.Text = "2. 'extension' klas\u00f6r\u00fcn\u00fc eklentiler sayfas\u0131na S\u00dcR\u00dcKLE-BIRAK";
+                _btnShowFolder.Text = "extension Klas\u00f6r\u00fcn\u00fc G\u00f6ster (S\u00fcr\u00fckle-B\u0131rak)";
+                _step2Hint.Text = "Se\u00e7ili a\u00e7\u0131lan 'extension' klas\u00f6r\u00fcn\u00fc fareyle taray\u0131c\u0131daki eklentiler sayfas\u0131na b\u0131rakman yeterli (veya 'Paketlenmemi\u015f \u00f6\u011fe y\u00fckle' \u2192 Ctrl+V).";
+            }
+            _btnShowFolder.Invalidate();
         }
 
         private ModernButton MakeWizardButton(string text, Point loc, Size size, bool primary)
@@ -245,28 +280,51 @@ namespace HizliIndirici
         private void HandleOpenBrowserAndCopyUrl()
         {
             BrowserInfo bi = _browserCombo.SelectedItem as BrowserInfo;
+            bool gecko = bi != null && bi.IsGecko;
             string url = (bi != null && !string.IsNullOrEmpty(bi.ExtensionsUrl)) ? bi.ExtensionsUrl : "chrome://extensions";
             SetClipboardTextSafe(url);
 
             bool launched = bi != null && !string.IsNullOrEmpty(bi.ExePath) && InstallerAndUpdater.LaunchBrowser(bi);
             _step1Hint.ForeColor = UiTheme.Accent;
+            string actionTail = gecko ? "Ctrl+V \u2192 Enter yap" : "Ctrl+V \u2192 Enter yap, Geli\u015ftirici modu'nu a\u00e7";
             _step1Hint.Text = launched
-                ? string.Format("\u2713 Kopyaland\u0131: {0}  ({1} a\u00e7\u0131ld\u0131 \u2014 Ctrl+V \u2192 Enter yap, Geli\u015ftirici modu'nu a\u00e7)", url, bi.Name)
-                : string.Format("\u2713 Kopyaland\u0131: {0}  (Adres \u00e7ubu\u011funa Ctrl+V \u2192 Enter yap, Geli\u015ftirici modu'nu a\u00e7)", url);
+                ? string.Format("\u2713 Kopyaland\u0131: {0}  ({1} a\u00e7\u0131ld\u0131 \u2014 {2})", url, bi.Name, actionTail)
+                : string.Format("\u2713 Kopyaland\u0131: {0}  (Adres \u00e7ubu\u011funa {1})", url, actionTail);
         }
 
         private void HandleShowFolderForDragDrop()
         {
+            if (IsSelectedBrowserGecko())
+            {
+                string manifestPath = Path.Combine(AppConfig.ExtensionFirefoxDir, "manifest.json");
+                SetClipboardTextSafe(manifestPath);
+                bool opened = InstallerAndUpdater.OpenFirefoxExtensionFolderSelected();
+                _step2Hint.ForeColor = UiTheme.Accent;
+                _step2Hint.Text = opened
+                    ? "\u2713 Firefox manifest.json a\u00e7\u0131ld\u0131 ve yolu kopyaland\u0131 \u2014 'Ge\u00e7ici Eklenti Y\u00fckle' \u2192 Ctrl+V \u2192 Enter."
+                    : "Klas\u00f6r a\u00e7\u0131lamad\u0131. Yol kopyaland\u0131: " + manifestPath;
+                return;
+            }
             SetClipboardTextSafe(AppConfig.ExtensionDir);
-            bool opened = InstallerAndUpdater.OpenExtensionFolderSelected();
+            bool ok = InstallerAndUpdater.OpenExtensionFolderSelected();
             _step2Hint.ForeColor = UiTheme.Accent;
-            _step2Hint.Text = opened
+            _step2Hint.Text = ok
                 ? "\u2713 'extension' klas\u00f6r\u00fc a\u00e7\u0131ld\u0131 ve yolu kopyaland\u0131 \u2014 klas\u00f6r\u00fc taray\u0131c\u0131ya s\u00fcr\u00fckle-b\u0131rak."
                 : "Klas\u00f6r a\u00e7\u0131lamad\u0131. Yol kopyaland\u0131: " + AppConfig.ExtensionDir;
         }
 
         private void HandleCopyDirOnly()
         {
+            if (IsSelectedBrowserGecko())
+            {
+                string manifestPath = Path.Combine(AppConfig.ExtensionFirefoxDir, "manifest.json");
+                if (SetClipboardTextSafe(manifestPath))
+                {
+                    _step2Hint.ForeColor = UiTheme.Accent;
+                    _step2Hint.Text = "\u2713 manifest.json yolu kopyaland\u0131 \u2014 'Ge\u00e7ici Eklenti Y\u00fckle' \u2192 Ctrl+V \u2192 Enter.";
+                }
+                return;
+            }
             if (SetClipboardTextSafe(AppConfig.ExtensionDir))
             {
                 _step2Hint.ForeColor = UiTheme.Accent;

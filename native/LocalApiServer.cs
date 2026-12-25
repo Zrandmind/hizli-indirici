@@ -357,7 +357,16 @@ namespace HizliIndirici
 
         private static bool IsAllowedOrigin(string origin)
         {
-            return !string.IsNullOrEmpty(origin) && string.Equals(origin, AppConfig.AllowedExtensionOrigin, StringComparison.Ordinal);
+            if (string.IsNullOrEmpty(origin)) return false;
+            if (string.Equals(origin, AppConfig.AllowedExtensionOrigin, StringComparison.Ordinal)) return true;
+            const string mozPrefix = "moz-extension://";
+            if (origin.StartsWith(mozPrefix, StringComparison.Ordinal))
+            {
+                string uuid = origin.Substring(mozPrefix.Length);
+                Guid parsed;
+                return uuid.Length == 36 && Guid.TryParseExact(uuid, "D", out parsed);
+            }
+            return false;
         }
 
         private static bool IsClientAuthorized(HttpRequest req)

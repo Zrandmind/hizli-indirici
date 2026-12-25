@@ -69,9 +69,30 @@ def build_extension_zip(zip_path: str) -> None:
             zf.write(full, arcname=rel)
 
 
+def build_firefox_extension_zip(zip_path: str) -> None:
+    ff_manifest = os.path.join(EXT_DIR, "manifest.firefox.json")
+    if not os.path.isfile(ff_manifest):
+        raise FileNotFoundError(f"Eksik Firefox manifest dosyasi: {ff_manifest}")
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+        zf.write(ff_manifest, arcname="manifest.json")
+        for rel in EXT_FILES:
+            if rel == "manifest.json":
+                continue
+            full = os.path.join(EXT_DIR, rel)
+            if not os.path.isfile(full):
+                raise FileNotFoundError(f"Eksik eklenti dosyasi: {full}")
+            zf.write(full, arcname=rel)
+
+
 def verify_version_sync() -> str:
     with open(os.path.join(EXT_DIR, "manifest.json"), encoding="utf-8") as fh:
         ext_ver = json.load(fh)["version"]
+    ff_manifest_path = os.path.join(EXT_DIR, "manifest.firefox.json")
+    if os.path.isfile(ff_manifest_path):
+        with open(ff_manifest_path, encoding="utf-8") as fh:
+            ff_ver = json.load(fh)["version"]
+        if ff_ver != ext_ver:
+            raise RuntimeError(f"Surum uyumsuzlugu! manifest.json={ext_ver}, manifest.firefox.json={ff_ver}.")
     with open(os.path.join(NATIVE_DIR, "Models.cs"), encoding="utf-8") as fh:
         models_src = fh.read()
     expected = f'AppVersion = "{ext_ver}"'
@@ -124,6 +145,7 @@ def main() -> int:
     ver = verify_version_sync()
     with tempfile.TemporaryDirectory(prefix="hi_build_") as td:
         ext_zip = os.path.join(td, "extension.zip")
+        ext_ff_zip = os.path.join(td, "extension-firefox.zip")
         app_ico = os.path.join(td, "app.ico")
         app_manifest = os.path.join(td, "app.manifest")
         with open(app_manifest, "w", encoding="utf-8") as mf:
@@ -133,7 +155,7 @@ def main() -> int:
             af.write(
                 "using System.Reflection;\n"
                 '[assembly: AssemblyTitle("Hizli Indirici")]\n'
-                '[assembly: AssemblyDescription("Local media download service and installer for Chromium browsers")]\n'
+                '[assembly: AssemblyDescription("Local media download service and installer for Chromium and Firefox browsers")]\n'
                 '[assembly: AssemblyProduct("Hizli Indirici")]\n'
                 '[assembly: AssemblyCompany("Zrandmind")]\n'
                 f'[assembly: AssemblyVersion("{ver}.0")]\n'
@@ -141,6 +163,7 @@ def main() -> int:
                 f'[assembly: AssemblyInformationalVersion("{ver}")]\n'
             )
         build_extension_zip(ext_zip)
+        build_firefox_extension_zip(ext_ff_zip)
         build_ico_from_pngs(
             [
                 (16, os.path.join(EXT_DIR, "icons", "icon-16.png")),
@@ -162,6 +185,7 @@ def main() -> int:
             f"/win32icon:{app_ico}",
             f"/win32manifest:{app_manifest}",
             f"/resource:{ext_zip},HizliIndirici.extension.zip",
+            f"/resource:{ext_ff_zip},HizliIndirici.extension-firefox.zip",
             "/reference:System.dll",
             "/reference:System.Core.dll",
             "/reference:System.Drawing.dll",
