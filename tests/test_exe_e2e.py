@@ -1124,7 +1124,7 @@ class TestNativeExeHttpSecurityAndLifecycle(unittest.TestCase):
         self.assertEqual(payload["app_version"], EXPECTED_VERSION)
         self.assertIsInstance(payload.get("extension_ever_connected"), bool)
         self.assertNotIn("last_save_dir", payload)
-        if shutil.which("ffmpeg") or os.path.isfile(os.path.join(_localappdata(), "HizliIndirici", "bin", "ffmpeg.exe")):
+        if shutil.which("ffmpeg") or os.path.isfile(os.path.join(os.environ.get("LOCALAPPDATA", ""), "HizliIndirici", "bin", "ffmpeg.exe")):
             self.assertTrue(payload["ffmpeg"])
         else:
             self.assertIsInstance(payload["ffmpeg"], bool)
