@@ -30,7 +30,7 @@ const TERMINAL_STATUSES = new Set(["completed", "error", "cancelled"]);
 let activeTab = null;
 let pollTimer = null;
 let requestInFlight = false;
-let mutationInFlight = false;
+let mutationInFlightCount = 0;
 let serviceOnline = false;
 let settingsLoaded = false;
 let jobsRenderSeq = 0;
@@ -159,7 +159,7 @@ function stopPollTimer() {
 
 function scheduleNextPoll(jobs) {
   stopPollTimer();
-  if (!mutationInFlight && hasActiveJobs(jobs)) {
+  if (mutationInFlightCount === 0 && hasActiveJobs(jobs)) {
     pollTimer = setTimeout(async () => {
       pollTimer = null;
       await refreshJobs();
@@ -205,12 +205,12 @@ function computeEtaText(job) {
 
 async function runJobMutation(fn) {
   stopPollTimer();
-  mutationInFlight = true;
+  mutationInFlightCount++;
   const seq = ++jobsRenderSeq;
   try {
     return await fn(seq);
   } finally {
-    mutationInFlight = false;
+    mutationInFlightCount = Math.max(0, mutationInFlightCount - 1);
     scheduleNextPoll(lastRenderedJobs);
   }
 }
@@ -558,7 +558,7 @@ async function checkForAppUpdate() {
 }
 
 async function refreshJobs() {
-  if (mutationInFlight) return true;
+  if (mutationInFlightCount > 0) return true;
   const seq = ++jobsRenderSeq;
   let res = null;
   try {
@@ -566,7 +566,7 @@ async function refreshJobs() {
   } catch {
     res = null;
   }
-  if (mutationInFlight || seq !== jobsRenderSeq) return true;
+  if (mutationInFlightCount > 0 || seq !== jobsRenderSeq) return true;
   if (res?.ok) {
     const jobs = res.jobs || [];
     renderJobs(jobs);

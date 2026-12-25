@@ -87,6 +87,9 @@ namespace HizliIndirici
             }
 
             if (progress != null) progress("Tamamland\u0131!", 100);
+            if (!hasYtDlp && !warnings.Exists(delegate(string w) { return w.StartsWith("yt-dlp:", StringComparison.OrdinalIgnoreCase); })) warnings.Add("yt-dlp indirilemedi");
+            if (!hasFfmpeg && !warnings.Exists(delegate(string w) { return w.StartsWith("FFmpeg:", StringComparison.OrdinalIgnoreCase); })) warnings.Add("FFmpeg indirilemedi");
+            if (!hasJs && !warnings.Exists(delegate(string w) { return w.StartsWith("Deno:", StringComparison.OrdinalIgnoreCase); })) warnings.Add("Deno indirilemedi");
             if (warnings.Count > 0 || !hasYtDlp || !hasFfmpeg || !hasJs)
             {
                 summary = "Servis ba\u015flat\u0131ld\u0131 ama baz\u0131 ara\u00e7lar inemedi: " + string.Join("; ", warnings);
@@ -241,7 +244,10 @@ namespace HizliIndirici
                 File.Move(tmp, pending);
                 tmp = null;
 
-                ProcessStartInfo psi = new ProcessStartInfo(pending, "--apply-update");
+                string updArgs = AppConfig.Port == AppConfig.DefaultPort
+                    ? "--apply-update"
+                    : string.Format("--port {0} --apply-update", AppConfig.Port);
+                ProcessStartInfo psi = new ProcessStartInfo(pending, updArgs);
                 psi.UseShellExecute = false;
                 psi.CreateNoWindow = true;
                 psi.WorkingDirectory = AppConfig.InstallDir;
@@ -269,7 +275,11 @@ namespace HizliIndirici
             try
             {
                 Thread.Sleep(700);
-                StopService();
+                if (!StopService())
+                {
+                    ServiceLogger.Write("ApplyPendingSelfUpdate: eski servis durdurulamadi.");
+                    return false;
+                }
                 Directory.CreateDirectory(AppConfig.InstallDir);
                 string selfPath = Path.GetFullPath(Assembly.GetExecutingAssembly().Location);
                 string targetExe = Path.GetFullPath(AppConfig.InstalledExePath);
@@ -404,12 +414,12 @@ namespace HizliIndirici
             }
             else
             {
-                string[] subDirs = new[] { AppConfig.ExtensionDir, AppConfig.BinDir, AppConfig.TempDir };
+                string[] subDirs = new[] { AppConfig.ExtensionDir, AppConfig.ExtensionFirefoxDir, AppConfig.BinDir, AppConfig.TempDir };
                 foreach (string sd in subDirs)
                 {
                     try { if (Directory.Exists(sd)) Directory.Delete(sd, true); } catch { }
                 }
-                string[] subFiles = new[] { AppConfig.ConfigPath, AppConfig.LogPath, AppConfig.PidPath };
+                string[] subFiles = new[] { AppConfig.ConfigPath, AppConfig.LogPath, AppConfig.PidPath, AppConfig.FirefoxXpiPath, AppConfig.PendingUpdateExePath, AppConfig.InstalledExePath + ".old" };
                 foreach (string sf in subFiles)
                 {
                     try { if (File.Exists(sf)) File.Delete(sf); } catch { }

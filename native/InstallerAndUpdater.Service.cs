@@ -28,6 +28,7 @@ namespace HizliIndirici
             try
             {
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create(string.Format("http://{0}:{1}/api/health", AppConfig.Host, AppConfig.Port));
+                req.Proxy = null;
                 req.Method = "GET";
                 req.Timeout = timeoutMs;
                 req.ReadWriteTimeout = timeoutMs;
@@ -114,6 +115,7 @@ namespace HizliIndirici
             try
             {
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create(string.Format("http://{0}:{1}/api/shutdown", AppConfig.Host, AppConfig.Port));
+                req.Proxy = null;
                 req.Method = "POST";
                 req.Timeout = 2000;
                 req.ReadWriteTimeout = 2000;

@@ -35,7 +35,7 @@ namespace HizliIndirici
 
         public DownloadManager(string tempRoot)
         {
-            _tempRoot = Path.GetFullPath(tempRoot);
+            _tempRoot = Path.GetFullPath(tempRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             SecurityUtils.EnsurePrivateDirectory(_tempRoot);
             _sweeperTimer = new System.Threading.Timer(delegate { ExpireStaleJobs(); }, null, 60000, 60000);
         }
@@ -156,7 +156,13 @@ namespace HizliIndirici
 
         private void TrackChild(Process p)
         {
-            lock (_lock) { _activeChildren.Add(p); }
+            bool killNow = false;
+            lock (_lock)
+            {
+                if (_shuttingDown) killNow = true;
+                else _activeChildren.Add(p);
+            }
+            if (killNow) KillProcessTree(p);
         }
 
         private void UntrackChild(Process p)
@@ -167,7 +173,17 @@ namespace HizliIndirici
         private void TrackCookieFile(string path)
         {
             if (string.IsNullOrEmpty(path)) return;
-            lock (_lock) { _activeCookieFiles.Add(path); }
+            bool wipeNow = false;
+            lock (_lock)
+            {
+                if (_shuttingDown) wipeNow = true;
+                else _activeCookieFiles.Add(path);
+            }
+            if (wipeNow)
+            {
+                SecurityUtils.SecureDeleteFile(path);
+                throw new InvalidOperationException("__HI_CANCELLED__");
+            }
         }
 
         private void UntrackAndWipeCookieFile(string path)

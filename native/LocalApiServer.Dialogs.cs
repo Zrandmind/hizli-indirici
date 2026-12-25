@@ -114,7 +114,10 @@ namespace HizliIndirici
                     {
                         PostMessage(popup, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
                     }
-                    o.Close();
+                    else
+                    {
+                        o.Close();
+                    }
                 }
                 catch { }
             });
@@ -214,7 +217,10 @@ namespace HizliIndirici
                             {
                                 PostMessage(popup, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
                             }
-                            try { owner.Close(); } catch { }
+                            else
+                            {
+                                try { owner.Close(); } catch { }
+                            }
                         }
                     };
                     timeoutTimer.Start();

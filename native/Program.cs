@@ -192,7 +192,27 @@ namespace HizliIndirici
                 server.StartAccepting();
                 ServiceLogger.Write(string.Format("Hizli Indirici v{0} servisi baslatildi (http://{1}:{2})", AppConfig.AppVersion, AppConfig.Host, AppConfig.Port));
 
-                Thread warm = new Thread(delegate() { manager.GetYtDlpVersion(true); });
+                Thread warm = new Thread(delegate()
+                {
+                    manager.GetYtDlpVersion(true);
+                    string pUpd = AppConfig.PendingUpdateExePath;
+                    string oldBin = AppConfig.InstalledExePath + ".old";
+                    string curSelf = Path.GetFullPath(System.Reflection.Assembly.GetExecutingAssembly().Location);
+                    for (int attempt = 0; attempt < 10; attempt++)
+                    {
+                        bool anyLeft = false;
+                        if (File.Exists(pUpd) && !string.Equals(curSelf, Path.GetFullPath(pUpd), StringComparison.OrdinalIgnoreCase))
+                        {
+                            try { File.Delete(pUpd); } catch { anyLeft = true; }
+                        }
+                        if (File.Exists(oldBin))
+                        {
+                            try { File.Delete(oldBin); } catch { anyLeft = true; }
+                        }
+                        if (!anyLeft) break;
+                        Thread.Sleep(500);
+                    }
+                });
                 warm.IsBackground = true;
                 warm.Start();
 

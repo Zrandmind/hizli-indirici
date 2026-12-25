@@ -533,16 +533,20 @@
 
     for (const job of lastJobs) {
       const key = extractMediaKey(job.url);
+      const pageKey = extractMediaKey(job.page_url || "");
       if (ACTIVE_STATUSES.has(job.status)) {
         seenActiveJobIds.add(job.id);
         if (key) optimisticStates.delete(key);
+        if (pageKey) optimisticStates.delete(pageKey);
       } else if (job.status === "completed" || job.status === "error") {
         if (key) optimisticStates.delete(key);
+        if (pageKey) optimisticStates.delete(pageKey);
         if (!isInitialSeed && seenActiveJobIds.has(job.id) && !terminalDisplayUntil.has(job.id)) {
           terminalDisplayUntil.set(job.id, now + DONE_DISPLAY_MS);
         }
       } else if (job.status === "cancelled") {
         if (key) optimisticStates.delete(key);
+        if (pageKey) optimisticStates.delete(pageKey);
         seenActiveJobIds.delete(job.id);
         terminalDisplayUntil.delete(job.id);
       }
@@ -944,6 +948,8 @@
     const job = findBestJobForKey(key);
     if (!job || (!ACTIVE_STATUSES.has(job.status) && job.status !== "completed")) {
       menuJobBoxEl.classList.remove("visible");
+      delete menuJobBoxEl.dataset.jobId;
+      delete menuJobBoxEl.dataset.jobMode;
       menuJobBoxEl.innerHTML = "";
       return;
     }
@@ -965,7 +971,23 @@
       statusParts.push("Hazırlanıyor...");
     }
 
+    const mode = isDone ? (job.output_path || job.save_mode === "ask_browser" ? "done_reveal" : "done_plain") : "active";
     menuJobBoxEl.classList.add("visible");
+
+    if (menuJobBoxEl.dataset.jobId === String(job.id) && menuJobBoxEl.dataset.jobMode === mode) {
+      const strongEl = menuJobBoxEl.querySelector(".menu-job-title");
+      const metaEl = menuJobBoxEl.querySelector(".menu-job-meta");
+      const barEl = menuJobBoxEl.querySelector(".menu-job-bar");
+      const fillEl = barEl?.firstElementChild;
+      if (strongEl) strongEl.textContent = jobShortLabel(job);
+      if (metaEl) metaEl.textContent = statusParts.join(" · ");
+      if (barEl) barEl.className = isDone ? "menu-job-bar done" : "menu-job-bar";
+      if (fillEl) fillEl.style.width = `${pct}%`;
+      return;
+    }
+
+    menuJobBoxEl.dataset.jobId = String(job.id);
+    menuJobBoxEl.dataset.jobMode = mode;
     menuJobBoxEl.innerHTML = "";
 
     const row = document.createElement("div");
@@ -973,6 +995,7 @@
 
     const infoWrap = document.createElement("div");
     const strong = document.createElement("div");
+    strong.className = "menu-job-title";
     strong.style.fontWeight = "600";
     strong.textContent = jobShortLabel(job);
     const meta = document.createElement("div");
@@ -1366,7 +1389,8 @@
       let author = "/@tiktok";
       if (authorHref) {
         try {
-          author = new URL(authorHref, location.origin).pathname.replace(/\/$/, "") || "/@tiktok";
+          const m = new URL(authorHref, location.origin).pathname.match(/^\/@[^/]+/);
+          author = m ? m[0] : "/@tiktok";
         } catch {}
       }
       return `${location.origin}${author}/video/${match[1]}`;
@@ -2511,10 +2535,8 @@
         let audioUrl = probed.audioUrl || "";
         let biteId = probed.biteId || "";
         let title = probed.title || getBlerpCardTitle(cardEl);
-        let imageUrl =
-          cardEl.querySelector('img[src*="cdn.blerp.com/"]')?.getAttribute("src") ||
-          cardEl.querySelector("img")?.getAttribute("src") ||
-          "";
+        const imgEl = cardEl.querySelector('img[src*="cdn.blerp.com/"]') || cardEl.querySelector("img");
+        let imageUrl = imgEl?.src || "";
 
         if (!biteId) {
           const link = cardEl.querySelector('a[href*="/soundbites/"]') || cardEl.closest('a[href*="/soundbites/"]');
@@ -2713,7 +2735,12 @@
     "scroll",
     (e) => {
       if (menuEl && menuEl.classList.contains("open")) {
-        if (e.target === document || e.target === document.documentElement || e.target === window) {
+        if (
+          e.target === document ||
+          e.target === document.documentElement ||
+          e.target === window ||
+          (e.target instanceof Node && activeMenuContext?.anchor && e.target.contains(activeMenuContext.anchor))
+        ) {
           closeMenu();
         }
       }

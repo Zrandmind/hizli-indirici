@@ -16,7 +16,7 @@ namespace HizliIndirici
 {
     internal static class AppConfig
     {
-        public const string AppVersion = "2.4.9";
+        public const string AppVersion = "2.4.10";
         public const string GitHubRepo = "Zrandmind/hizli-indirici";
         public const string GitHubLatestReleaseUrl = "https://api.github.com/repos/Zrandmind/hizli-indirici/releases/latest";
         public const string Host = "127.0.0.1";
@@ -303,7 +303,9 @@ namespace HizliIndirici
                 if (string.IsNullOrWhiteSpace(dir)) continue;
                 try
                 {
-                    string cand = Path.Combine(dir.Trim(), exe);
+                    string cleaned = dir.Trim().Trim('"');
+                    if (string.IsNullOrEmpty(cleaned)) continue;
+                    string cand = Path.Combine(cleaned, exe);
                     if (File.Exists(cand)) return cand;
                 }
                 catch { }

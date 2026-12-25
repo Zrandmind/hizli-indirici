@@ -401,7 +401,11 @@ namespace HizliIndirici
                     File.Move(audioTmp, mp3Path);
                     return mp3Path;
                 }
-                lock (_lock) { job.Status = "processing"; job.Progress = 99.0; job.UpdatedAt = DateTime.UtcNow; }
+                lock (_lock)
+                {
+                    if (job.CancelRequested) throw new InvalidOperationException("__HI_CANCELLED__");
+                    job.Status = "processing"; job.Progress = 99.0; job.UpdatedAt = DateTime.UtcNow;
+                }
                 List<string> ffMp3 = new List<string>
                 {
                     "-y", "-i", audioTmp, "-vn",
@@ -411,6 +415,7 @@ namespace HizliIndirici
                 };
                 if (!RunFfmpeg(job, ffMp3, 120000) || !File.Exists(mp3Path) || new FileInfo(mp3Path).Length == 0)
                 {
+                    if (job.CancelRequested) throw new InvalidOperationException("__HI_CANCELLED__");
                     if (LooksLikeMp3(audioTmp, audioCt))
                     {
                         File.Move(audioTmp, mp3Path);
@@ -470,11 +475,16 @@ namespace HizliIndirici
                         }
                     }
                 }
-                catch { visualPath = null; }
+                catch
+                {
+                    if (job.CancelRequested) throw new InvalidOperationException("__HI_CANCELLED__");
+                    visualPath = null;
+                }
             }
 
             lock (_lock)
             {
+                if (job.CancelRequested) throw new InvalidOperationException("__HI_CANCELLED__");
                 job.Status = "processing";
                 job.Progress = 90.0;
                 job.UpdatedAt = DateTime.UtcNow;
@@ -531,6 +541,10 @@ namespace HizliIndirici
 
                 a.Add("-i");
                 a.Add(audioTmp);
+                a.Add("-map");
+                a.Add("0:v:0");
+                a.Add("-map");
+                a.Add("1:a:0");
                 a.Add("-vf");
                 a.Add(string.Format(CultureInfo.InvariantCulture, "{0}scale=-2:{1}:flags=lanczos,pad=ceil(iw/2)*2:ceil(ih/2)*2,format=yuv420p", vfPrefix, targetH));
                 a.Add("-c:v");
@@ -559,11 +573,12 @@ namespace HizliIndirici
                 return a;
             };
 
-            bool muxOk = RunFfmpeg(job, buildMuxArgs(true), 60000) && File.Exists(mp4Path) && new FileInfo(mp4Path).Length > 0;
+            int muxTimeoutMs = ComputeFfmpegTimeoutMs(audioDur);
+            bool muxOk = RunFfmpeg(job, buildMuxArgs(true), muxTimeoutMs) && File.Exists(mp4Path) && new FileInfo(mp4Path).Length > 0;
             if (!muxOk && !string.IsNullOrEmpty(visualPath) && !job.CancelRequested)
             {
                 try { if (File.Exists(mp4Path)) File.Delete(mp4Path); } catch { }
-                muxOk = RunFfmpeg(job, buildMuxArgs(false), 60000) && File.Exists(mp4Path) && new FileInfo(mp4Path).Length > 0;
+                muxOk = RunFfmpeg(job, buildMuxArgs(false), muxTimeoutMs) && File.Exists(mp4Path) && new FileInfo(mp4Path).Length > 0;
             }
             if (!muxOk)
             {

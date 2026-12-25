@@ -17,9 +17,9 @@ namespace HizliIndirici
         private bool HandleRequest(TcpClient client, NetworkStream stream, HttpRequest req)
         {
             string connHdr = GetHeader(req, "Connection");
-            bool clientWantsClose = req.HttpVersion == "HTTP/1.0"
+            bool clientWantsClose = req.UnreadBody || (req.HttpVersion == "HTTP/1.0"
                 ? !string.Equals(connHdr, "keep-alive", StringComparison.OrdinalIgnoreCase)
-                : string.Equals(connHdr, "close", StringComparison.OrdinalIgnoreCase);
+                : string.Equals(connHdr, "close", StringComparison.OrdinalIgnoreCase));
 
             if (req.BadRequest)
             {

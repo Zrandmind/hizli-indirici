@@ -209,6 +209,7 @@ namespace HizliIndirici
             public byte[] Body;
             public bool BadRequest;
             public string BadRequestReason;
+            public bool UnreadBody;
         }
 
         private static readonly HashSet<string> SingletonHeaders = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -276,13 +277,22 @@ namespace HizliIndirici
             {
                 req.Path = req.RawTarget.Substring(0, qIdx);
                 string qs = req.RawTarget.Substring(qIdx + 1);
-                foreach (string pair in qs.Split('&'))
+                try
                 {
-                    if (string.IsNullOrEmpty(pair)) continue;
-                    int eq = pair.IndexOf('=');
-                    string k = eq >= 0 ? Uri.UnescapeDataString(pair.Substring(0, eq)) : Uri.UnescapeDataString(pair);
-                    string v = eq >= 0 ? Uri.UnescapeDataString(pair.Substring(eq + 1)) : "";
-                    req.Query[k] = v;
+                    foreach (string pair in qs.Split('&'))
+                    {
+                        if (string.IsNullOrEmpty(pair)) continue;
+                        int eq = pair.IndexOf('=');
+                        string k = eq >= 0 ? Uri.UnescapeDataString(pair.Substring(0, eq)) : Uri.UnescapeDataString(pair);
+                        string v = eq >= 0 ? Uri.UnescapeDataString(pair.Substring(eq + 1)) : "";
+                        req.Query[k] = v;
+                    }
+                }
+                catch (UriFormatException)
+                {
+                    req.BadRequest = true;
+                    req.BadRequestReason = "Ge\u00e7ersiz sorgu dizesi.";
+                    return req;
                 }
             }
             else
@@ -337,6 +347,7 @@ namespace HizliIndirici
                 {
                     if (!IsClientAuthorized(req) || (req.Path == "/api/media-blob" && !IsAllowedOrigin(GetHeader(req, "Origin"))))
                     {
+                        req.UnreadBody = true;
                         return req;
                     }
                     byte[] body = new byte[cl];

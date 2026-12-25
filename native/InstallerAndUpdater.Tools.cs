@@ -49,6 +49,7 @@ namespace HizliIndirici
                         }
                         else
                         {
+                            if (errResp != null) errResp.Close();
                             throw;
                         }
                     }
@@ -248,7 +249,7 @@ namespace HizliIndirici
                 tmp = DownloadHttpsToTempFile(AppConfig.FfmpegZipUrl, "FFmpeg indiriliyor", SubProgress(progress, 42, 72), null);
                 if (progress != null) progress("FFmpeg \u00e7\u0131kar\u0131l\u0131yor...", 74);
                 ExtractAllowlistedBinaries(tmp, new HashSet<string> { "ffmpeg.exe", "ffprobe.exe" }, AppConfig.BinDir);
-                return !string.IsNullOrEmpty(ToolLocator.FindTool("ffmpeg"));
+                return !string.IsNullOrEmpty(ToolLocator.FindTool("ffmpeg")) && !string.IsNullOrEmpty(ToolLocator.FindTool("ffprobe"));
             }
             finally
             {
@@ -353,6 +354,7 @@ namespace HizliIndirici
             try
             {
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create(string.Format("http://{0}:{1}/api/update-ytdlp", AppConfig.Host, AppConfig.Port));
+                req.Proxy = null;
                 req.Method = "POST";
                 req.Timeout = 190000;
                 req.ReadWriteTimeout = 190000;

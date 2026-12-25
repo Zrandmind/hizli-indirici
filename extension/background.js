@@ -179,8 +179,20 @@ if (typeof chrome !== "undefined" && chrome.webRequest?.onBeforeSendHeaders) {
     }
     if (!snifferTabIds.has(details.tabId)) {
       const hintUrl = details.initiator || details.documentUrl || details.originUrl || referer || origin || "";
-      if (!isSniffHostUrl(hintUrl)) return;
-      snifferTabIds.add(details.tabId);
+      if (isSniffHostUrl(hintUrl)) {
+        snifferTabIds.add(details.tabId);
+      } else {
+        const maybePrio = classifyStreamUrl(details.url);
+        if (maybePrio > 0 && chrome.tabs?.get) {
+          chrome.tabs.get(details.tabId).then((tab) => {
+            if (tab?.url && isSniffHostUrl(tab.url)) {
+              snifferTabIds.add(details.tabId);
+              recordCapturedStream(details.tabId, details.url, maybePrio, referer, origin, userAgent);
+            }
+          }).catch(() => {});
+        }
+        return;
+      }
     }
     const prio = classifyStreamUrl(details.url);
     if (prio > 0) {
@@ -211,7 +223,7 @@ if (typeof chrome !== "undefined" && chrome.webRequest?.onBeforeSendHeaders) {
 
   chrome.webRequest.onHeadersReceived?.addListener(
     (details) => {
-      if (details.tabId < 0 || !snifferTabIds.has(details.tabId)) return;
+      if (details.tabId < 0) return;
       const savedHdrs = recentReqHeaders.get(details.requestId);
       if (savedHdrs) recentReqHeaders.delete(details.requestId);
       let ct = "";
@@ -222,9 +234,19 @@ if (typeof chrome !== "undefined" && chrome.webRequest?.onBeforeSendHeaders) {
         }
       }
       const prio = classifyStreamContentType(ct);
-      if (prio > 0) {
-        recordCapturedStream(details.tabId, details.url, prio, savedHdrs?.referer || "", savedHdrs?.origin || "", savedHdrs?.userAgent || "");
+      if (prio <= 0) return;
+      if (!snifferTabIds.has(details.tabId)) {
+        if (chrome.tabs?.get) {
+          chrome.tabs.get(details.tabId).then((tab) => {
+            if (tab?.url && isSniffHostUrl(tab.url)) {
+              snifferTabIds.add(details.tabId);
+              recordCapturedStream(details.tabId, details.url, prio, savedHdrs?.referer || "", savedHdrs?.origin || "", savedHdrs?.userAgent || "");
+            }
+          }).catch(() => {});
+        }
+        return;
       }
+      recordCapturedStream(details.tabId, details.url, prio, savedHdrs?.referer || "", savedHdrs?.origin || "", savedHdrs?.userAgent || "");
     },
     { urls: ["https://*/*", "http://*/*"] },
     ["responseHeaders"]
@@ -402,6 +424,19 @@ async function getTrackedState() {
     browserDownloads: data.browserDownloads || {},
     pollFailures: Number(data.pollFailures || 0),
   };
+}
+
+const activeBrowserDownloads = new Map();
+let trackedStateChain = Promise.resolve();
+
+function updateTrackedState(mutator) {
+  trackedStateChain = trackedStateChain.then(async () => {
+    const cur = await getTrackedState();
+    const res = mutator(cur);
+    await saveTrackedState(cur);
+    return res;
+  }).catch(() => undefined);
+  return trackedStateChain;
 }
 
 async function saveTrackedState(state) {
@@ -901,17 +936,22 @@ async function _pollJobsInternal(fromActivePoll = false) {
           saveAs: job.save_mode === "ask_browser",
         });
         if (typeof dlId === "number") {
-          state.browserDownloads[`dl_${dlId}`] = { jobId: job.id, title: job.filename || job.title };
+          const rec = { jobId: job.id, title: job.filename || job.title };
+          activeBrowserDownloads.set(dlId, rec);
+          state.browserDownloads[`dl_${dlId}`] = rec;
           state.browserDownloads[`job_${job.id}`] = dlId;
-          await saveTrackedState(state);
+          await updateTrackedState((s) => {
+            s.deliveredJobs[job.id] = true;
+            s.browserDownloads[`dl_${dlId}`] = rec;
+            s.browserDownloads[`job_${job.id}`] = dlId;
+          });
         }
       } catch (err) {
         const errMsg = String(err?.message || "");
-        if (/cancel/i.test(errMsg)) {
-          try {
-            await apiRequest(`/api/jobs/${encodeURIComponent(job.id)}/cancel`, { method: "POST" });
-          } catch {}
-        } else {
+        try {
+          await apiRequest(`/api/jobs/${encodeURIComponent(job.id)}/cancel`, { method: "POST" });
+        } catch {}
+        if (!/cancel/i.test(errMsg)) {
           await notifyUser("Hızlı İndirici — Hata", `Dosya kaydedilemedi: ${job.title}`, `${job.id}_dlerr`);
         }
       }
@@ -973,14 +1013,23 @@ if (chrome.downloads?.onChanged) {
   chrome.downloads.onChanged.addListener(async (delta) => {
     if (!delta?.state?.current) return;
     if (delta.state.current !== "complete" && delta.state.current !== "interrupted") return;
-    const state = await getTrackedState();
-    const rec = state.browserDownloads[`dl_${delta.id}`];
+    let rec = activeBrowserDownloads.get(delta.id) || null;
+    if (rec) activeBrowserDownloads.delete(delta.id);
+    if (!rec) {
+      const state = await getTrackedState();
+      rec = state.browserDownloads[`dl_${delta.id}`] || null;
+    }
     if (!rec) return;
     if (delta.state.current === "complete") {
       await notifyUser("İndirme Tamamlandı", `${rec.title} kaydedildi.`, `${rec.jobId}_bdone`);
     } else if (delta.state.current === "interrupted") {
-      delete state.browserDownloads[`job_${rec.jobId}`];
-      await saveTrackedState(state);
+      await updateTrackedState((s) => {
+        delete s.browserDownloads[`job_${rec.jobId}`];
+        delete s.browserDownloads[`dl_${delta.id}`];
+      });
+      try {
+        await apiRequest(`/api/jobs/${encodeURIComponent(rec.jobId)}/cancel`, { method: "POST" });
+      } catch {}
     }
   });
 }
@@ -1024,6 +1073,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const isLinkTarget = Boolean(info.linkUrl && isVideoLinkUrl(info.linkUrl));
   let targetUrl = isLinkTarget ? info.linkUrl : tab?.url || info.pageUrl || "";
   let title = isLinkTarget && info.linkUrl !== tab?.url ? "" : tab?.title || "";
+  let imageUrl = null;
   let clipStart = null;
   const clipDuration = format === "gif" ? 15 : null;
 
@@ -1033,6 +1083,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       if (ctxRes?.ok && ctxRes.context?.url && isSupportedUrl(ctxRes.context.url)) {
         targetUrl = ctxRes.context.url;
         if (ctxRes.context.title) title = ctxRes.context.title;
+        if (ctxRes.context.imageUrl) imageUrl = ctxRes.context.imageUrl;
         if (format === "gif" && Number.isFinite(ctxRes.context.currentTime)) {
           clipStart = Number(ctxRes.context.currentTime);
         }
@@ -1045,6 +1096,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     url: targetUrl,
     format,
     title,
+    imageUrl,
     tabId: tab?.id,
     clipStart,
     clipDuration,
@@ -1169,18 +1221,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
               sendResponse({ ok: true });
               break;
             }
-            const res = await apiRequest("/api/reveal", {
-              method: "POST",
-              timeoutMs: 6000,
-              body: JSON.stringify({ job_id: message.jobId }),
-            });
-            if (res.ok) {
+            let res = null;
+            try {
+              res = await apiRequest("/api/reveal", {
+                method: "POST",
+                timeoutMs: 6000,
+                body: JSON.stringify({ job_id: message.jobId }),
+              });
+            } catch {
+              res = null;
+            }
+            if (res?.ok) {
               sendResponse({ ok: true });
             } else if (typeof dlId === "number") {
-              chrome.downloads.show(dlId);
-              sendResponse({ ok: true });
+              try {
+                await Promise.resolve(chrome.downloads.show(dlId));
+                sendResponse({ ok: true });
+              } catch {
+                sendResponse({ ok: false, error: res?.data?.error || "Dosya bulunamadı." });
+              }
             } else {
-              sendResponse({ ok: false, error: res.data?.error || "Dosya bulunamadı." });
+              sendResponse({ ok: false, error: res?.data?.error || "Dosya bulunamadı." });
             }
           } catch {
             sendResponse({ ok: false, error: "Servis erişilemiyor." });

@@ -181,12 +181,23 @@ namespace HizliIndirici
             if (IPAddress.IsLoopback(ip)) return true;
             if (ip.AddressFamily == AddressFamily.InterNetworkV6)
             {
+                if (IPAddress.IPv6Any.Equals(ip)) return true;
                 if (ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal || ip.IsIPv6Multicast || ip.IsIPv6Teredo) return true;
                 byte[] b6 = ip.GetAddressBytes();
                 if ((b6[0] & 0xFE) == 0xFC) return true;
-                bool isV4Mapped = true;
-                for (int i = 0; i < 10; i++) if (b6[i] != 0) { isV4Mapped = false; break; }
-                if (isV4Mapped && b6[10] == 0xFF && b6[11] == 0xFF)
+                bool first10Zero = true;
+                for (int i = 0; i < 10; i++) if (b6[i] != 0) { first10Zero = false; break; }
+                if (first10Zero && ((b6[10] == 0xFF && b6[11] == 0xFF) || (b6[10] == 0 && b6[11] == 0)))
+                {
+                    return IsPrivateOrLoopbackIp(new IPAddress(new[] { b6[12], b6[13], b6[14], b6[15] }));
+                }
+                if (b6[0] == 0x20 && b6[1] == 0x02)
+                {
+                    return IsPrivateOrLoopbackIp(new IPAddress(new[] { b6[2], b6[3], b6[4], b6[5] }));
+                }
+                if (b6[0] == 0x00 && b6[1] == 0x64 && b6[2] == 0xFF && b6[3] == 0x9B &&
+                    b6[4] == 0 && b6[5] == 0 && b6[6] == 0 && b6[7] == 0 &&
+                    b6[8] == 0 && b6[9] == 0 && b6[10] == 0 && b6[11] == 0)
                 {
                     return IsPrivateOrLoopbackIp(new IPAddress(new[] { b6[12], b6[13], b6[14], b6[15] }));
                 }
@@ -279,7 +290,12 @@ namespace HizliIndirici
             cleaned = cleaned.Replace("..", " ");
             cleaned = MultiSpaceRx.Replace(cleaned, " ").Trim().TrimStart('.', ' ');
             cleaned = TrailingDotsSpacesRx.Replace(cleaned, "");
-            if (cleaned.Length > 120) cleaned = cleaned.Substring(0, 120).TrimEnd(' ', '.');
+            if (cleaned.Length > 120)
+            {
+                int cut = 120;
+                if (char.IsHighSurrogate(cleaned[cut - 1])) cut--;
+                cleaned = cleaned.Substring(0, cut).TrimEnd(' ', '.');
+            }
             if (string.IsNullOrEmpty(cleaned)) cleaned = string.IsNullOrEmpty(fallback) ? "medya" : fallback;
             string stem = cleaned.Split('.')[0].Trim().ToUpperInvariant();
             if (WindowsReserved.Contains(stem)) cleaned = "_" + cleaned;

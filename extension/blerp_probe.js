@@ -154,7 +154,13 @@
     if (typeof origFetch === "function") {
       window.fetch = function (...args) {
         const req = args[0];
-        const url = typeof req === "string" ? req : req && typeof req.url === "string" ? req.url : "";
+        const url = typeof req === "string"
+          ? req
+          : req instanceof URL
+            ? req.href
+            : req && typeof req.url === "string"
+              ? req.url
+              : "";
         handleCdnUrl(url);
         const promise = origFetch.apply(this, args);
         if (url && /api\.blerp\.com\/graphql/i.test(url)) {
@@ -208,6 +214,18 @@
     };
   } catch {}
 
+  try {
+    const origPlay = HTMLMediaElement.prototype.play;
+    if (typeof origPlay === "function") {
+      HTMLMediaElement.prototype.play = function (...args) {
+        try {
+          handleCdnUrl(this.currentSrc || this.src || "");
+        } catch {}
+        return origPlay.apply(this, args);
+      };
+    }
+  } catch {}
+
   function inspectPropsShallow(obj, out, depth = 0, seen = new WeakSet()) {
     if (!obj || typeof obj !== "object" || depth > 4) return;
     if (seen.has(obj)) return;
@@ -236,6 +254,7 @@
       const k = keys[i];
       if (k === "children" || k === "ref" || k === "_owner" || k === "style" || k.startsWith("__")) continue;
       const v = obj[k];
+      if (Array.isArray(v)) continue;
       if (v && typeof v === "object" && !(v instanceof Element)) {
         inspectPropsShallow(v, out, depth + 1, seen);
         if (out.audioUrl && out.biteId && out.title) return;

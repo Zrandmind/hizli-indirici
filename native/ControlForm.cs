@@ -405,9 +405,11 @@ namespace HizliIndirici
                     _rowAutoVal.Text = autoStart ? "A\u00e7\u0131k" : "Kapal\u0131";
                     _rowAutoVal.ForeColor = autoStart ? UiTheme.Ok : UiTheme.Muted;
 
-                    bool serviceMismatch = !string.IsNullOrEmpty(runningVer) && runningVer != AppConfig.AppVersion;
-                    bool extMismatch = !string.IsNullOrEmpty(extVer) && extVer != AppConfig.AppVersion;
-                    bool newerAvailable = serviceMismatch || extMismatch;
+                    bool serviceOlder = !string.IsNullOrEmpty(runningVer) && InstallerAndUpdater.CompareVersions(AppConfig.AppVersion, runningVer) > 0;
+                    bool extOlder = !string.IsNullOrEmpty(extVer) && InstallerAndUpdater.CompareVersions(AppConfig.AppVersion, extVer) > 0;
+                    bool newerAvailable = serviceOlder || extOlder;
+                    bool binaryOlder = (!string.IsNullOrEmpty(runningVer) && InstallerAndUpdater.CompareVersions(AppConfig.AppVersion, runningVer) < 0)
+                        || (!string.IsNullOrEmpty(extVer) && InstallerAndUpdater.CompareVersions(AppConfig.AppVersion, extVer) < 0);
 
                     if (!installed)
                     {
@@ -417,9 +419,16 @@ namespace HizliIndirici
                     }
                     else if (newerAvailable)
                     {
-                        string oldV = serviceMismatch ? runningVer : (extMismatch ? extVer : "eski");
+                        string oldV = serviceOlder ? runningVer : (extOlder ? extVer : "eski");
                         _btnPrimary.Text = string.Format("G\u00fcncelle (v{0} \u2192 v{1})", oldV, AppConfig.AppVersion);
                         _infoBanner.Text = "Yeni s\u00fcr\u00fcm haz\u0131r! G\u00fcncelle'ye bas\u0131nca eski servis ve eklenti otomatik yenilenir.";
+                        _infoBanner.ForeColor = UiTheme.Warn;
+                    }
+                    else if (binaryOlder)
+                    {
+                        string curV = !string.IsNullOrEmpty(runningVer) ? runningVer : extVer;
+                        _btnPrimary.Text = "Yeniden Kur";
+                        _infoBanner.Text = string.Format("Sistemde daha yeni bir s\u00fcr\u00fcm kurulu (v{0}). Bu dosya v{1}.", curV, AppConfig.AppVersion);
                         _infoBanner.ForeColor = UiTheme.Warn;
                     }
                     else if (!running)
@@ -497,8 +506,13 @@ namespace HizliIndirici
                     }
                     RefreshStatusAsync();
 
+                    bool hasToolWarning = !string.IsNullOrEmpty(summary) && summary.IndexOf("inemedi", StringComparison.OrdinalIgnoreCase) >= 0;
                     if (ok && (!wasInstalledBefore || !extEverConnected))
                     {
+                        if (hasToolWarning)
+                        {
+                            MessageBox.Show(this, summary, "H\u0131zl\u0131 \u0130ndirici", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        }
                         OpenBrowserWizard(!wasInstalledBefore);
                     }
                     else

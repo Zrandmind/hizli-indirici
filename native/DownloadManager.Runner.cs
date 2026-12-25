@@ -213,6 +213,7 @@ namespace HizliIndirici
 
                 lock (_lock)
                 {
+                    if (job.CancelRequested) throw new InvalidOperationException("__HI_CANCELLED__");
                     job.Status = "downloading";
                     job.Progress = 0.0;
                     job.UpdatedAt = DateTime.UtcNow;
@@ -398,7 +399,7 @@ namespace HizliIndirici
                         if (job.Platform != "Web")
                         {
                             string realTitle = line.Substring("HI_TITLE|".Length).Trim();
-                            if (!string.IsNullOrEmpty(realTitle))
+                            if (!string.IsNullOrEmpty(realTitle) && realTitle != "NA" && realTitle != "None")
                             {
                                 lock (_lock)
                                 {
@@ -528,7 +529,11 @@ namespace HizliIndirici
 
                 if (isGif)
                 {
-                    lock (_lock) { job.Status = "processing"; job.Progress = 99.0; job.Speed = ""; job.Eta = ""; job.UpdatedAt = DateTime.UtcNow; }
+                    lock (_lock)
+                    {
+                        if (job.CancelRequested) throw new InvalidOperationException("__HI_CANCELLED__");
+                        job.Status = "processing"; job.Progress = 99.0; job.Speed = ""; job.Eta = ""; job.UpdatedAt = DateTime.UtcNow;
+                    }
                     double? effStart = usedGifSection && job.ClipStart.HasValue
                         ? (double?)Math.Max(0.0, job.ClipStart.Value - gifSectionOffset)
                         : job.ClipStart;
@@ -539,7 +544,11 @@ namespace HizliIndirici
                     bool willDiscordCompress = !isAudio && job.DiscordLimit && new FileInfo(resultFile).Length > AppConfig.DiscordTargetBytes;
                     if (willDiscordCompress)
                     {
-                        lock (_lock) { job.Status = "processing"; job.Progress = 99.0; job.Speed = ""; job.Eta = ""; job.UpdatedAt = DateTime.UtcNow; }
+                        lock (_lock)
+                        {
+                            if (job.CancelRequested) throw new InvalidOperationException("__HI_CANCELLED__");
+                            job.Status = "processing"; job.Progress = 99.0; job.Speed = ""; job.Eta = ""; job.UpdatedAt = DateTime.UtcNow;
+                        }
                         int? fpsCap = (job.Fps == 30 || job.Fps == 45) ? job.Fps : null;
                         resultFile = CompressForDiscordIfNeeded(job, resultFile, jobDir, false, fpsCap);
                     }
@@ -547,12 +556,20 @@ namespace HizliIndirici
                     {
                         if (!isAudio && (job.Fps == 30 || job.Fps == 45))
                         {
-                            lock (_lock) { job.Status = "processing"; job.Progress = 99.0; job.Speed = ""; job.Eta = ""; job.UpdatedAt = DateTime.UtcNow; }
+                            lock (_lock)
+                            {
+                                if (job.CancelRequested) throw new InvalidOperationException("__HI_CANCELLED__");
+                                job.Status = "processing"; job.Progress = 99.0; job.Speed = ""; job.Eta = ""; job.UpdatedAt = DateTime.UtcNow;
+                            }
                             resultFile = ApplyFpsCapIfNeeded(job, resultFile, job.Fps.Value, jobDir);
                         }
                         if (job.DiscordLimit)
                         {
-                            lock (_lock) { job.Status = "processing"; job.Progress = 99.0; job.Speed = ""; job.Eta = ""; job.UpdatedAt = DateTime.UtcNow; }
+                            lock (_lock)
+                            {
+                                if (job.CancelRequested) throw new InvalidOperationException("__HI_CANCELLED__");
+                                job.Status = "processing"; job.Progress = 99.0; job.Speed = ""; job.Eta = ""; job.UpdatedAt = DateTime.UtcNow;
+                            }
                             resultFile = CompressForDiscordIfNeeded(job, resultFile, jobDir, isAudio, null);
                         }
                     }
