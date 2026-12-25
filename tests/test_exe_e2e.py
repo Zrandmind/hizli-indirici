@@ -32,7 +32,7 @@ def _get_dotnet_local_appdata() -> str:
     return os.environ.get("LOCALAPPDATA", "")
 
 PORT = 17899
-EXPECTED_VERSION = "2.4.8"
+EXPECTED_VERSION = "2.4.9"
 ALLOWED_EXTENSION_ID = "oegdipinjjlamaaefnaiinbdbdiiieoo"
 ALLOWED_ORIGIN = f"chrome-extension://{ALLOWED_EXTENSION_ID}"
 ROGUE_EXT_ORIGIN = "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -66,14 +66,18 @@ class TestNativeExeArtifacts(unittest.TestCase):
     def test_embedded_extension_zip_matches_disk_sha256(self) -> None:
         with tempfile.TemporaryDirectory(prefix="hi_res_") as td:
             out_zip = os.path.join(td, "embedded.zip")
+            out_ff_zip = os.path.join(td, "embedded_ff.zip")
             ps_script = (
                 "$b=[IO.File]::ReadAllBytes($env:HI_EXE);"
                 "$a=[Reflection.Assembly]::Load($b);"
                 "$s=$a.GetManifestResourceStream('HizliIndirici.extension.zip');"
                 "$f=[IO.File]::Create($env:HI_OUT);"
-                "$s.CopyTo($f);$f.Close();$s.Close()"
+                "$s.CopyTo($f);$f.Close();$s.Close();"
+                "$s2=$a.GetManifestResourceStream('HizliIndirici.extension-firefox.zip');"
+                "$f2=[IO.File]::Create($env:HI_OUT_FF);"
+                "$s2.CopyTo($f2);$f2.Close();$s2.Close()"
             )
-            env = dict(os.environ, HI_EXE=EXE_PATH, HI_OUT=out_zip)
+            env = dict(os.environ, HI_EXE=EXE_PATH, HI_OUT=out_zip, HI_OUT_FF=out_ff_zip)
             proc = subprocess.run(
                 ["powershell", "-NoProfile", "-Command", ps_script],
                 env=env,
@@ -92,6 +96,24 @@ class TestNativeExeArtifacts(unittest.TestCase):
                     with open(disk_path, "rb") as fh:
                         h_disk = hashlib.sha256(fh.read()).hexdigest()
                     self.assertEqual(h_zip, h_disk, f"SHA-256 mismatch for {rel}")
+            with zipfile.ZipFile(out_ff_zip, "r") as zf_ff:
+                ff_names = sorted(zf_ff.namelist())
+                self.assertEqual(len(ff_names), 12)
+                ff_manifest = json.loads(zf_ff.read("manifest.json").decode("utf-8"))
+                self.assertEqual(ff_manifest["version"], EXPECTED_VERSION)
+                self.assertEqual(ff_manifest["background"]["scripts"], ["background.js"])
+                self.assertEqual(ff_manifest["browser_specific_settings"]["gecko"]["id"], "hizli-indirici@zrandmind.github.io")
+                for rel in ff_names:
+                    disk_rel = "manifest.firefox.json" if rel == "manifest.json" else rel
+                    disk_path = os.path.join(EXT_DIR, disk_rel.replace("/", os.sep))
+                    self.assertTrue(os.path.isfile(disk_path), f"Missing on disk: {disk_rel}")
+                    with open(disk_path, "rb") as fh:
+                        h_disk = hashlib.sha256(fh.read()).hexdigest()
+                    self.assertEqual(
+                        hashlib.sha256(zf_ff.read(rel)).hexdigest(),
+                        h_disk,
+                        f"Firefox ZIP SHA-256 mismatch for {rel}",
+                    )
 
     def test_extension_js_sanitization_and_url_logic(self) -> None:
         bg_path = os.path.join(EXT_DIR, "background.js")
@@ -1037,17 +1059,23 @@ class TestNativeExeHttpSecurityAndLifecycle(unittest.TestCase):
         deadline = time.time() + 6.0
         time.sleep(0.12)
         while time.time() < deadline:
+            conn = http.client.HTTPConnection("127.0.0.1", PORT, timeout=0.35)
             try:
-                conn = http.client.HTTPConnection("127.0.0.1", PORT, timeout=0.35)
                 conn.request("GET", "/api/health", headers={"X-App-Client": "hizli-indirici"})
                 resp = conn.getresponse()
                 resp.read()
-                conn.close()
                 if resp.status == 200:
                     cls.startup_ms = (time.perf_counter() - cls.start_t0) * 1000.0
                     return
             except Exception:
                 time.sleep(0.05)
+            finally:
+                conn.close()
+        try:
+            cls.proc.kill()
+            cls.proc.wait(timeout=3)
+        except Exception:
+            pass
         raise RuntimeError("HizliIndirici.exe --port <N> --service failed to start")
 
     @classmethod
@@ -1066,12 +1094,14 @@ class TestNativeExeHttpSecurityAndLifecycle(unittest.TestCase):
 
     def _req(self, method: str, path: str, headers: dict[str, str], body: bytes = b"") -> tuple[int, dict, bytes]:
         conn = http.client.HTTPConnection("127.0.0.1", PORT, timeout=5)
-        conn.request(method, path, body=body, headers=headers)
-        resp = conn.getresponse()
-        data = resp.read()
-        hdrs = {k.lower(): v for k, v in resp.getheaders()}
-        conn.close()
-        return resp.status, hdrs, data
+        try:
+            conn.request(method, path, body=body, headers=headers)
+            resp = conn.getresponse()
+            data = resp.read()
+            hdrs = {k.lower(): v for k, v in resp.getheaders()}
+            return resp.status, hdrs, data
+        finally:
+            conn.close()
 
     def _raw_send(self, payload: bytes) -> bytes:
         s = socket.create_connection(("127.0.0.1", PORT), timeout=5)
@@ -1196,6 +1226,20 @@ class TestNativeExeHttpSecurityAndLifecycle(unittest.TestCase):
         )
         self.assertEqual(code, 200)
         self.assertTrue(json.loads(data.decode("utf-8"))["ok"])
+        code, _, _ = self._req(
+            "POST",
+            "/api/ping",
+            {"Host": f"127.0.0.1:{PORT}", "Origin": moz_origin, "X-App-Client": "hizli-indirici"},
+            body=b"{}",
+        )
+        self.assertEqual(code, 200)
+        code, _, _ = self._req(
+            "POST",
+            "/api/shutdown",
+            {"Host": f"127.0.0.1:{PORT}", "Origin": moz_origin, "X-App-Client": "hizli-indirici"},
+            body=b"{}",
+        )
+        self.assertEqual(code, 403)
 
         # /api/ping rejects missing/evil Origin, accepts ALLOWED_ORIGIN and marks extension_connected=True
         code, _, _ = self._req(

@@ -299,9 +299,16 @@ namespace HizliIndirici
                                 if (File.Exists(targetExe) && !File.Exists(oldExe))
                                 {
                                     File.Move(targetExe, oldExe);
-                                    File.Copy(selfPath, targetExe, true);
-                                    copied = true;
-                                    break;
+                                    try
+                                    {
+                                        File.Copy(selfPath, targetExe, true);
+                                        copied = true;
+                                        break;
+                                    }
+                                    catch
+                                    {
+                                        try { if (!File.Exists(targetExe) && File.Exists(oldExe)) File.Move(oldExe, targetExe); } catch { }
+                                    }
                                 }
                             }
                             catch { }

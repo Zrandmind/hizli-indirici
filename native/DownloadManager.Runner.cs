@@ -227,6 +227,7 @@ namespace HizliIndirici
                 DateTime lastSampleUtc = DateTime.MinValue;
                 DateTime lastAdvanceUtc = DateTime.UtcNow;
                 double lastDlBytes = 0;
+                double lastSampleBytes = 0;
                 double emaSpeed = 0;
                 int streamIndex = 0;
                 string currentStreamFile = null;
@@ -286,6 +287,7 @@ namespace HizliIndirici
                                 lastSampleUtc = nowUtc;
                                 lastAdvanceUtc = nowUtc;
                                 lastDlBytes = Math.Max(0, dl);
+                                lastSampleBytes = lastDlBytes;
                                 emaSpeed = 0;
                             }
                             else if (dl > 0 && streamStartUtc == DateTime.MinValue)
@@ -294,15 +296,17 @@ namespace HizliIndirici
                                 lastSampleUtc = nowUtc;
                                 lastAdvanceUtc = nowUtc;
                                 lastDlBytes = dl;
+                                lastSampleBytes = dl;
                             }
                             else if (dl > lastDlBytes)
                             {
                                 double dt = (nowUtc - lastSampleUtc).TotalSeconds;
                                 if (dt >= 0.25)
                                 {
-                                    double inst = (dl - lastDlBytes) / dt;
+                                    double inst = (dl - lastSampleBytes) / dt;
                                     emaSpeed = emaSpeed > 0 ? (emaSpeed * 0.65 + inst * 0.35) : inst;
                                     lastSampleUtc = nowUtc;
+                                    lastSampleBytes = dl;
                                 }
                                 lastDlBytes = dl;
                                 lastAdvanceUtc = nowUtc;
@@ -310,6 +314,7 @@ namespace HizliIndirici
                             else if (dl >= 0 && dl < lastDlBytes)
                             {
                                 lastDlBytes = dl;
+                                lastSampleBytes = dl;
                                 lastSampleUtc = nowUtc;
                                 lastAdvanceUtc = nowUtc;
                             }

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Hızlı İndirici — YouTube, X, Instagram, TikTok, Blerp",
-  "version": "2.4.8",
+  "version": "2.4.9",
   "description": "YouTube, X, Instagram, TikTok ve Blerp içeriklerini tek tıkla MP3, MP4 (4K/2K/1080p/720p/480p/360p) ve GIF olarak indirir.",
   "browser_specific_settings": {
     "gecko": {

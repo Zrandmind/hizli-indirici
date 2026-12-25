@@ -46,21 +46,7 @@ namespace HizliIndirici
                 pageUrl = "https://blerp.com/soundbites/" + Uri.EscapeDataString(itemMatch.Groups[1].Value);
             }
 
-            HttpWebRequest req = (HttpWebRequest)WebRequest.Create(pageUrl);
-            req.Method = "GET";
-            req.Timeout = 15000;
-            req.ReadWriteTimeout = 15000;
-            req.UserAgent = !string.IsNullOrEmpty(job.UserAgent)
-                ? job.UserAgent
-                : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-
-            string html;
-            using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
-            using (Stream rs = resp.GetResponseStream())
-            using (StreamReader sr = new StreamReader(rs, Encoding.UTF8))
-            {
-                html = sr.ReadToEnd();
-            }
+            string html = FetchValidatedHtml(job, pageUrl);
 
             Match m = Regex.Match(html, @"<meta[^>]+property=[""']og:audio[""'][^>]+content=[""']([^""']+)[""']", RegexOptions.IgnoreCase);
             if (!m.Success) m = Regex.Match(html, @"<meta[^>]+content=[""']([^""']+)[""'][^>]+property=[""']og:audio[""']", RegexOptions.IgnoreCase);
@@ -110,23 +96,84 @@ namespace HizliIndirici
             }
         }
 
+        private static HttpWebResponse GetValidatedResponse(string url, string referer, string userAgent, bool supportedOnly, int timeoutMs)
+        {
+            string current = url;
+            for (int hop = 0; hop < 6; hop++)
+            {
+                string validated;
+                bool ok = supportedOnly
+                    ? SecurityUtils.TryValidateSupportedUrl(current, out validated)
+                    : SecurityUtils.TryValidateExternalMediaUrl(current, out validated);
+                if (!ok)
+                {
+                    throw new InvalidOperationException("Ge\u00e7ersiz veya engellenmi\u015f y\u00f6nlendirme adresi.");
+                }
+                HttpWebRequest req = (HttpWebRequest)WebRequest.Create(validated);
+                req.Method = "GET";
+                req.AllowAutoRedirect = false;
+                req.Timeout = timeoutMs;
+                req.ReadWriteTimeout = timeoutMs;
+                req.Accept = "*/*";
+                if (!string.IsNullOrEmpty(referer)) req.Referer = referer;
+                req.UserAgent = !string.IsNullOrEmpty(userAgent)
+                    ? userAgent
+                    : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+                HttpWebResponse resp = (HttpWebResponse)req.GetResponse();
+                int code = (int)resp.StatusCode;
+                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308)
+                {
+                    string loc = resp.Headers["Location"];
+                    resp.Close();
+                    if (string.IsNullOrWhiteSpace(loc))
+                    {
+                        throw new InvalidOperationException("Bo\u015f y\u00f6nlendirme yan\u0131t\u0131.");
+                    }
+                    Uri resolvedUri;
+                    if (!Uri.TryCreate(new Uri(validated), loc, out resolvedUri))
+                    {
+                        throw new InvalidOperationException("Ge\u00e7ersiz y\u00f6nlendirme ba\u011flant\u0131s\u0131.");
+                    }
+                    current = resolvedUri.AbsoluteUri;
+                    continue;
+                }
+                return resp;
+            }
+            throw new InvalidOperationException("\u00c7ok fazla y\u00f6nlendirme.");
+        }
+
+        private static string FetchValidatedHtml(Job job, string url)
+        {
+            using (HttpWebResponse resp = GetValidatedResponse(url, "https://blerp.com/", job.UserAgent, true, 15000))
+            using (Stream rs = resp.GetResponseStream())
+            using (StreamReader sr = new StreamReader(rs, Encoding.UTF8))
+            {
+                char[] buf = new char[16384];
+                StringBuilder sb = new StringBuilder();
+                int read;
+                while ((read = sr.Read(buf, 0, buf.Length)) > 0)
+                {
+                    sb.Append(buf, 0, read);
+                    if (sb.Length > 2 * 1024 * 1024) break;
+                }
+                return sb.ToString();
+            }
+        }
+
         private long DownloadHttpToFile(Job job, string url, string destPath, double progStart, double progEnd, out string contentType)
         {
-            HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
-            req.Method = "GET";
-            req.Timeout = 30000;
-            req.ReadWriteTimeout = 30000;
-            req.Referer = !string.IsNullOrEmpty(job.Referer) ? job.Referer : "https://blerp.com/";
-            req.Accept = "*/*";
-            req.UserAgent = !string.IsNullOrEmpty(job.UserAgent)
-                ? job.UserAgent
-                : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-
+            const long maxBlerpBytes = 50L * 1024 * 1024;
+            string referer = !string.IsNullOrEmpty(job.Referer) ? job.Referer : "https://blerp.com/";
             long totalWritten = 0;
-            using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+            using (HttpWebResponse resp = GetValidatedResponse(url, referer, job.UserAgent, false, 30000))
             {
                 contentType = resp.ContentType ?? "";
                 long totalLen = resp.ContentLength;
+                if (totalLen > maxBlerpBytes)
+                {
+                    throw new InvalidOperationException("Medya dosyas\u0131 izin verilen boyutu a\u015f\u0131yor.");
+                }
                 using (Stream rs = resp.GetResponseStream())
                 using (FileStream fs = File.Create(destPath))
                 {
@@ -135,8 +182,12 @@ namespace HizliIndirici
                     while ((read = rs.Read(buf, 0, buf.Length)) > 0)
                     {
                         if (job.CancelRequested) throw new InvalidOperationException("__HI_CANCELLED__");
-                        fs.Write(buf, 0, read);
                         totalWritten += read;
+                        if (totalWritten > maxBlerpBytes)
+                        {
+                            throw new InvalidOperationException("Medya dosyas\u0131 izin verilen boyutu a\u015f\u0131yor.");
+                        }
+                        fs.Write(buf, 0, read);
                         if (totalLen > 0)
                         {
                             double pct = Math.Min(progEnd, progStart + ((progEnd - progStart) * totalWritten / totalLen));
@@ -248,19 +299,40 @@ namespace HizliIndirici
             lock (_lock)
             {
                 _uploadedBlobs[id] = Tuple.Create(path, contentType ?? "", now);
-                List<string> staleKeys = new List<string>();
-                foreach (KeyValuePair<string, Tuple<string, string, DateTime>> kv in _uploadedBlobs)
+                PruneExpiredBlobsUnlocked(now, stalePaths);
+                while (_uploadedBlobs.Count > 16)
                 {
-                    if ((now - kv.Value.Item3).TotalMinutes > 15)
+                    string oldestKey = null;
+                    DateTime oldestTs = DateTime.MaxValue;
+                    foreach (KeyValuePair<string, Tuple<string, string, DateTime>> kv in _uploadedBlobs)
                     {
-                        staleKeys.Add(kv.Key);
-                        stalePaths.Add(kv.Value.Item1);
+                        if (kv.Key != id && kv.Value.Item3 < oldestTs)
+                        {
+                            oldestTs = kv.Value.Item3;
+                            oldestKey = kv.Key;
+                        }
                     }
+                    if (oldestKey == null) break;
+                    stalePaths.Add(_uploadedBlobs[oldestKey].Item1);
+                    _uploadedBlobs.Remove(oldestKey);
                 }
-                foreach (string k in staleKeys) _uploadedBlobs.Remove(k);
             }
             foreach (string sp in stalePaths) { try { File.Delete(sp); } catch { } }
             return id;
+        }
+
+        private void PruneExpiredBlobsUnlocked(DateTime now, List<string> stalePaths)
+        {
+            List<string> staleKeys = new List<string>();
+            foreach (KeyValuePair<string, Tuple<string, string, DateTime>> kv in _uploadedBlobs)
+            {
+                if ((now - kv.Value.Item3).TotalMinutes > 15)
+                {
+                    staleKeys.Add(kv.Key);
+                    stalePaths.Add(kv.Value.Item1);
+                }
+            }
+            foreach (string k in staleKeys) _uploadedBlobs.Remove(k);
         }
 
         private bool TryTakeUploadedBlob(string id, out string filePath, out string contentType)
@@ -289,6 +361,7 @@ namespace HizliIndirici
         {
             lock (_lock)
             {
+                if (job.CancelRequested) throw new InvalidOperationException("__HI_CANCELLED__");
                 job.Status = "downloading";
                 job.Progress = 5.0;
                 job.UpdatedAt = DateTime.UtcNow;
@@ -369,7 +442,11 @@ namespace HizliIndirici
                         try { File.Delete(uploadedVisPath); } catch { }
                     }
                 }
-                catch { visualPath = null; }
+                catch
+                {
+                    visualPath = null;
+                    try { if (File.Exists(uploadedVisPath)) File.Delete(uploadedVisPath); } catch { }
+                }
             }
             else if (!string.IsNullOrEmpty(imageUrl))
             {

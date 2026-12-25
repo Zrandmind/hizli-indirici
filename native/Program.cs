@@ -180,6 +180,11 @@ namespace HizliIndirici
                         SecurityUtils.SecureDeleteFile(Path.Combine(dir, "cookies.txt"));
                         try { Directory.Delete(dir, true); } catch { }
                     }
+                    string blobDir = Path.Combine(AppConfig.TempDir, "blobs");
+                    if (Directory.Exists(blobDir))
+                    {
+                        try { Directory.Delete(blobDir, true); } catch { }
+                    }
                 }
                 catch { }
 

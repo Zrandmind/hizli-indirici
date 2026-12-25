@@ -19,6 +19,7 @@ namespace HizliIndirici
         private readonly object _dialogLock = new object();
         private readonly object _updateLock = new object();
         private readonly SemaphoreSlim _clientSlots = new SemaphoreSlim(32, 32);
+        private int _appUpdateRunning;
         private TcpListener _listener;
         private volatile bool _running;
         private readonly Action _onShutdown;
@@ -334,6 +335,10 @@ namespace HizliIndirici
                 }
                 if (cl > 0)
                 {
+                    if (!IsClientAuthorized(req) || (req.Path == "/api/media-blob" && !IsAllowedOrigin(GetHeader(req, "Origin"))))
+                    {
+                        return req;
+                    }
                     byte[] body = new byte[cl];
                     if (!reader.ReadExact(client, body, cl, DateTime.UtcNow.AddSeconds(15))) return null;
                     req.Body = body;

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -60,13 +61,20 @@ def build_ico_from_pngs(png_paths: list[tuple[int, str]], ico_path: str) -> None
         fh.write(header + bytes(entries) + bytes(payload))
 
 
+def _write_deterministic_zip_entry(zf: zipfile.ZipFile, full_path: str, arcname: str) -> None:
+    zi = zipfile.ZipInfo(arcname, date_time=(2020, 1, 1, 0, 0, 0))
+    zi.compress_type = zipfile.ZIP_DEFLATED
+    with open(full_path, "rb") as fh:
+        zf.writestr(zi, fh.read(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+
+
 def build_extension_zip(zip_path: str) -> None:
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for rel in EXT_FILES:
             full = os.path.join(EXT_DIR, rel)
             if not os.path.isfile(full):
                 raise FileNotFoundError(f"Eksik eklenti dosyasi: {full}")
-            zf.write(full, arcname=rel)
+            _write_deterministic_zip_entry(zf, full, rel)
 
 
 def build_firefox_extension_zip(zip_path: str) -> None:
@@ -74,25 +82,33 @@ def build_firefox_extension_zip(zip_path: str) -> None:
     if not os.path.isfile(ff_manifest):
         raise FileNotFoundError(f"Eksik Firefox manifest dosyasi: {ff_manifest}")
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
-        zf.write(ff_manifest, arcname="manifest.json")
+        _write_deterministic_zip_entry(zf, ff_manifest, "manifest.json")
         for rel in EXT_FILES:
             if rel == "manifest.json":
                 continue
             full = os.path.join(EXT_DIR, rel)
             if not os.path.isfile(full):
                 raise FileNotFoundError(f"Eksik eklenti dosyasi: {full}")
-            zf.write(full, arcname=rel)
+            _write_deterministic_zip_entry(zf, full, rel)
 
 
 def verify_version_sync() -> str:
     with open(os.path.join(EXT_DIR, "manifest.json"), encoding="utf-8") as fh:
-        ext_ver = json.load(fh)["version"]
+        ext_manifest = json.load(fh)
+    ext_ver = ext_manifest["version"]
+    if not re.match(r"^\d+\.\d+\.\d+$", ext_ver):
+        raise RuntimeError(f"Gecersiz surum bicimi (X.Y.Z bekleniyor): {ext_ver}")
     ff_manifest_path = os.path.join(EXT_DIR, "manifest.firefox.json")
-    if os.path.isfile(ff_manifest_path):
-        with open(ff_manifest_path, encoding="utf-8") as fh:
-            ff_ver = json.load(fh)["version"]
-        if ff_ver != ext_ver:
-            raise RuntimeError(f"Surum uyumsuzlugu! manifest.json={ext_ver}, manifest.firefox.json={ff_ver}.")
+    if not os.path.isfile(ff_manifest_path):
+        raise FileNotFoundError(f"Eksik Firefox manifest dosyasi: {ff_manifest_path}")
+    with open(ff_manifest_path, encoding="utf-8") as fh:
+        ff_manifest = json.load(fh)
+    ff_ver = ff_manifest["version"]
+    if ff_ver != ext_ver:
+        raise RuntimeError(f"Surum uyumsuzlugu! manifest.json={ext_ver}, manifest.firefox.json={ff_ver}.")
+    for shared_key in ("manifest_version", "permissions", "host_permissions", "content_scripts", "icons"):
+        if ext_manifest.get(shared_key) != ff_manifest.get(shared_key):
+            raise RuntimeError(f"Manifest uyumsuzlugu: '{shared_key}' manifest.json ve manifest.firefox.json arasinda farkli.")
     with open(os.path.join(NATIVE_DIR, "Models.cs"), encoding="utf-8") as fh:
         models_src = fh.read()
     expected = f'AppVersion = "{ext_ver}"'
@@ -196,15 +212,22 @@ def main() -> int:
             asm_info,
         ] + [os.path.join(NATIVE_DIR, f) for f in get_cs_files()]
 
-        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        enc = sys.stdout.encoding or "utf-8"
-        out = proc.stdout.decode("mbcs", errors="replace").strip()
-        if out:
-            print(out.encode(enc, errors="replace").decode(enc, errors="replace"))
-        if proc.returncode != 0:
-            return proc.returncode
+        try:
+            proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            enc = sys.stdout.encoding or "utf-8"
+            out = proc.stdout.decode("mbcs", errors="replace").strip()
+            if out:
+                print(out.encode(enc, errors="replace").decode(enc, errors="replace"))
+            if proc.returncode != 0:
+                return proc.returncode
 
-        os.replace(tmp_exe, OUT_EXE)
+            os.replace(tmp_exe, OUT_EXE)
+        finally:
+            if os.path.exists(tmp_exe):
+                try:
+                    os.remove(tmp_exe)
+                except OSError:
+                    pass
         size_kb = os.path.getsize(OUT_EXE) / 1024.0
         print(f"[OK] HizliIndirici.exe v{ver} derlendi: {OUT_EXE} ({size_kb:.1f} KB)")
         return 0

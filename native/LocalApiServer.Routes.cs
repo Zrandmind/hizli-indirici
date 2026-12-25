@@ -268,15 +268,28 @@ namespace HizliIndirici
                         SendJson(stream, req, 403, "Forbidden", ErrorObj("Yetkisiz istek."), true);
                         return false;
                     }
-                    string updMsg, latestVer;
-                    bool started = InstallerAndUpdater.DownloadAndTriggerAppUpdate(out updMsg, out latestVer);
-                    Dictionary<string, object> res = new Dictionary<string, object>();
-                    res["ok"] = started;
-                    res["message"] = updMsg;
-                    res["latest_version"] = latestVer;
-                    res["restarting"] = started;
-                    SendJson(stream, req, 200, "OK", res, clientWantsClose);
-                    return !clientWantsClose;
+                    if (Interlocked.CompareExchange(ref _appUpdateRunning, 1, 0) != 0)
+                    {
+                        SendJson(stream, req, 409, "Conflict", ErrorObj("G\u00fcncelleme zaten devam ediyor."), clientWantsClose);
+                        return !clientWantsClose;
+                    }
+                    bool started = false;
+                    try
+                    {
+                        string updMsg, latestVer;
+                        started = InstallerAndUpdater.DownloadAndTriggerAppUpdate(out updMsg, out latestVer);
+                        Dictionary<string, object> res = new Dictionary<string, object>();
+                        res["ok"] = started;
+                        res["message"] = updMsg;
+                        res["latest_version"] = latestVer;
+                        res["restarting"] = started;
+                        SendJson(stream, req, 200, "OK", res, clientWantsClose);
+                        return !clientWantsClose;
+                    }
+                    finally
+                    {
+                        if (!started) Interlocked.Exchange(ref _appUpdateRunning, 0);
+                    }
                 }
 
                 if (req.Path == "/api/download")

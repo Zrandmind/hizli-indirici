@@ -166,32 +166,48 @@ if (typeof chrome !== "undefined" && chrome.tabs?.onUpdated) {
 }
 
 if (typeof chrome !== "undefined" && chrome.webRequest?.onBeforeSendHeaders) {
-  chrome.webRequest.onBeforeSendHeaders.addListener(
-    (details) => {
-      if (details.tabId < 0 || !snifferTabIds.has(details.tabId)) return;
-      let referer = "";
-      let origin = "";
-      let userAgent = "";
-      for (const h of details.requestHeaders || []) {
-        const n = (h.name || "").toLowerCase();
-        if (n === "referer") referer = h.value || "";
-        else if (n === "origin") origin = h.value || "";
-        else if (n === "user-agent") userAgent = h.value || "";
+  const onBeforeSendHeadersHandler = (details) => {
+    if (details.tabId < 0) return;
+    let referer = "";
+    let origin = "";
+    let userAgent = "";
+    for (const h of details.requestHeaders || []) {
+      const n = (h.name || "").toLowerCase();
+      if (n === "referer") referer = h.value || "";
+      else if (n === "origin") origin = h.value || "";
+      else if (n === "user-agent") userAgent = h.value || "";
+    }
+    if (!snifferTabIds.has(details.tabId)) {
+      const hintUrl = details.initiator || details.documentUrl || details.originUrl || referer || origin || "";
+      if (!isSniffHostUrl(hintUrl)) return;
+      snifferTabIds.add(details.tabId);
+    }
+    const prio = classifyStreamUrl(details.url);
+    if (prio > 0) {
+      recordCapturedStream(details.tabId, details.url, prio, referer, origin, userAgent);
+    } else if (details.type === "xmlhttprequest" || details.type === "media" || details.type === "other") {
+      if (recentReqHeaders.size > 60) {
+        const firstKey = recentReqHeaders.keys().next().value;
+        recentReqHeaders.delete(firstKey);
       }
-      const prio = classifyStreamUrl(details.url);
-      if (prio > 0) {
-        recordCapturedStream(details.tabId, details.url, prio, referer, origin, userAgent);
-      } else if (details.type === "xmlhttprequest" || details.type === "media" || details.type === "other") {
-        if (recentReqHeaders.size > 60) {
-          const firstKey = recentReqHeaders.keys().next().value;
-          recentReqHeaders.delete(firstKey);
-        }
-        recentReqHeaders.set(details.requestId, { referer, origin, userAgent });
-      }
-    },
-    { urls: ["https://*/*", "http://*/*"] },
-    ["requestHeaders", "extraHeaders"]
-  );
+      recentReqHeaders.set(details.requestId, { referer, origin, userAgent });
+    }
+  };
+  try {
+    chrome.webRequest.onBeforeSendHeaders.addListener(
+      onBeforeSendHeadersHandler,
+      { urls: ["https://*/*", "http://*/*"] },
+      ["requestHeaders", "extraHeaders"]
+    );
+  } catch {
+    try {
+      chrome.webRequest.onBeforeSendHeaders.addListener(
+        onBeforeSendHeadersHandler,
+        { urls: ["https://*/*", "http://*/*"] },
+        ["requestHeaders"]
+      );
+    } catch {}
+  }
 
   chrome.webRequest.onHeadersReceived?.addListener(
     (details) => {
@@ -719,42 +735,41 @@ async function startDownload({
   let audioBlobId = "";
   let imageBlobId = "";
 
-  if (isBlerp) {
-    const resolved = await resolveBlerpSoundbite(url);
-    if (!resolved?.audioUrl) {
-      if (keepAliveTimer !== null) clearInterval(keepAliveTimer);
-      const msg = "İndirmek için bir Blerp kartındaki indir butonuna tıklayın veya bir sesi oynatın.";
-      await sendTabToast(tabId, msg, "warn");
-      return { ok: false, error: msg };
-    }
-    targetUrl = resolved.audioUrl;
-    pageUrl = resolved.pageUrl || url;
-    referer = "https://blerp.com/";
-    originHeader = "https://blerp.com";
-    if (!title && resolved.title) title = resolved.title;
-    if (!resolvedImageUrl && resolved.imageUrl) resolvedImageUrl = resolved.imageUrl;
-
-    if (targetUrl.includes("cdn.blerp.com/")) {
-      audioBlobId = await fetchAndUploadBlerpBlob(targetUrl, tabId);
-    }
-    if (format !== "mp3" && resolvedImageUrl) {
-      imageBlobId = await fetchAndUploadBlerpBlob(resolvedImageUrl, tabId);
-    }
-  } else if (isSniffHostUrl(url)) {
-    const stream = await getCapturedStreamForTab(tabId);
-    if (!stream?.url) {
-      const msg = "Önce videoyu oynatın (Play'e basın), akış yakalanınca tekrar indirmeye tıklayın.";
-      return { ok: false, error: msg };
-    }
-    targetUrl = stream.url;
-    pageUrl = url;
-    referer = stream.referer || stream.origin || url;
-    originHeader = stream.origin || "";
-    userAgent = stream.userAgent || (typeof navigator !== "undefined" ? navigator.userAgent : "");
-  }
-
   let res;
   try {
+    if (isBlerp) {
+      const resolved = await resolveBlerpSoundbite(url);
+      if (!resolved?.audioUrl) {
+        const msg = "İndirmek için bir Blerp kartındaki indir butonuna tıklayın veya bir sesi oynatın.";
+        await sendTabToast(tabId, msg, "warn");
+        return { ok: false, error: msg };
+      }
+      targetUrl = resolved.audioUrl;
+      pageUrl = resolved.pageUrl || url;
+      referer = "https://blerp.com/";
+      originHeader = "https://blerp.com";
+      if (!title && resolved.title) title = resolved.title;
+      if (!resolvedImageUrl && resolved.imageUrl) resolvedImageUrl = resolved.imageUrl;
+
+      if (targetUrl.includes("cdn.blerp.com/")) {
+        audioBlobId = await fetchAndUploadBlerpBlob(targetUrl, tabId);
+      }
+      if (format !== "mp3" && resolvedImageUrl) {
+        imageBlobId = await fetchAndUploadBlerpBlob(resolvedImageUrl, tabId);
+      }
+    } else if (isSniffHostUrl(url)) {
+      const stream = await getCapturedStreamForTab(tabId);
+      if (!stream?.url) {
+        const msg = "Önce videoyu oynatın (Play'e basın), akış yakalanınca tekrar indirmeye tıklayın.";
+        return { ok: false, error: msg };
+      }
+      targetUrl = stream.url;
+      pageUrl = url;
+      referer = stream.referer || stream.origin || url;
+      originHeader = stream.origin || "";
+      userAgent = stream.userAgent || (typeof navigator !== "undefined" ? navigator.userAgent : "");
+    }
+
     res = await apiRequest("/api/download", {
       method: "POST",
       body: JSON.stringify({
@@ -890,10 +905,15 @@ async function _pollJobsInternal(fromActivePoll = false) {
           state.browserDownloads[`job_${job.id}`] = dlId;
           await saveTrackedState(state);
         }
-      } catch {
-        delete state.deliveredJobs[job.id];
-        await saveTrackedState(state);
-        await notifyUser("Hızlı İndirici — Hata", `Dosya kaydedilemedi: ${job.title}`, `${job.id}_dlerr`);
+      } catch (err) {
+        const errMsg = String(err?.message || "");
+        if (/cancel/i.test(errMsg)) {
+          try {
+            await apiRequest(`/api/jobs/${encodeURIComponent(job.id)}/cancel`, { method: "POST" });
+          } catch {}
+        } else {
+          await notifyUser("Hızlı İndirici — Hata", `Dosya kaydedilemedi: ${job.title}`, `${job.id}_dlerr`);
+        }
       }
       hasActive = true;
     }

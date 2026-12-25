@@ -317,7 +317,7 @@
     };
 
     for (const job of lastJobs) {
-      if (extractMediaKey(job.url) !== mediaKey) continue;
+      if (extractMediaKey(job.url) !== mediaKey && extractMediaKey(job.page_url || "") !== mediaKey) continue;
       if (ACTIVE_STATUSES.has(job.status)) {
         const p = prio(job.status);
         if (p > activePriority) {
@@ -2753,16 +2753,34 @@
   window.addEventListener("popstate", () => scheduleScan(true));
   window.addEventListener("yt-navigate-finish", () => scheduleScan(true));
 
+  let lastObservedTheme = detectPageTheme();
+  let themeRaf = 0;
+  const onThemeMutation = () => {
+    if (!chrome.runtime?.id) {
+      themeObs.disconnect();
+      return;
+    }
+    if (themeRaf) return;
+    themeRaf = requestAnimationFrame(() => {
+      themeRaf = 0;
+      const nextTheme = detectPageTheme();
+      if (nextTheme !== lastObservedTheme) {
+        lastObservedTheme = nextTheme;
+        refreshAllButtons();
+      }
+    });
+  };
+  const themeObs = new MutationObserver(onThemeMutation);
   if (SITE === "youtube") {
-    const themeObs = new MutationObserver(() => refreshAllButtons());
     themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["dark"] });
   } else {
-    const themeObs = new MutationObserver(() => refreshAllButtons());
     themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
     if (document.body) {
       themeObs.observe(document.body, { attributes: true, attributeFilter: ["class", "style"] });
     }
   }
+
+  const HI_BTN_SELECTOR = ".hi-yt-btn, .hi-rail-btn, .hi-x-btn, .hi-bar-btn, .hi-media-btn, .hi-blerp-btn";
 
   const observer = new MutationObserver((mutations) => {
     if (!chrome.runtime?.id) {
@@ -2795,7 +2813,7 @@
       if (m.removedNodes.length) {
         for (let j = 0; j < m.removedNodes.length; j++) {
           const rn = m.removedNodes[j];
-          if (rn.nodeType === 1 && (rn === shadowHost || rn === ytInlineBtn || rn.querySelector?.(".hi-yt-btn, .hi-rail-btn, .hi-x-btn, .hi-bar-btn, .hi-media-btn"))) {
+          if (rn.nodeType === 1 && (rn === shadowHost || rn === ytInlineBtn || rn.matches?.(HI_BTN_SELECTOR) || rn.querySelector?.(HI_BTN_SELECTOR))) {
             scheduleScan(false);
             return;
           }

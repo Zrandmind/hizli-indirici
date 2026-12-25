@@ -167,7 +167,7 @@ namespace HizliIndirici
                 uint len = (uint)sb.Capacity;
                 if (!QueryFullProcessImageNameW(h, 0, sb, ref len)) return false;
                 string name = Path.GetFileName(sb.ToString()).ToLowerInvariant();
-                return name == "hizliindirici.exe" || name == "pythonw.exe" || name == "python.exe";
+                return name == "hizliindirici.exe";
             }
             finally
             {

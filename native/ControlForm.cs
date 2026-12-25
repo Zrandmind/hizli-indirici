@@ -443,7 +443,7 @@ namespace HizliIndirici
 
                     bool extReady = Directory.Exists(AppConfig.ExtensionDir);
                     _btnAddBrowser.Enabled = !_busy && extReady;
-                    _btnCopyPath.Enabled = extReady;
+                    _btnCopyPath.Enabled = !_busy && extReady;
                 });
             });
             t.IsBackground = true;

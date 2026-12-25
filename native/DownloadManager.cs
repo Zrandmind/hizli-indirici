@@ -144,6 +144,11 @@ namespace HizliIndirici
                     {
                         SecurityUtils.SecureDeleteFile(Path.Combine(dir, "cookies.txt"));
                     }
+                    string blobDir = Path.Combine(_tempRoot, "blobs");
+                    if (Directory.Exists(blobDir))
+                    {
+                        try { Directory.Delete(blobDir, true); } catch { }
+                    }
                 }
             }
             catch { }
@@ -457,6 +462,7 @@ namespace HizliIndirici
         {
             DateTime now = DateTime.UtcNow;
             List<string> staleFiles = new List<string>();
+            List<string> staleBlobPaths = new List<string>();
             lock (_lock)
             {
                 foreach (Job job in _jobs.Values)
@@ -480,8 +486,10 @@ namespace HizliIndirici
                         job.UpdatedAt = now;
                     }
                 }
+                PruneExpiredBlobsUnlocked(now, staleBlobPaths);
             }
             foreach (string rf in staleFiles) RemoveJobTempDir(rf);
+            foreach (string bp in staleBlobPaths) { try { File.Delete(bp); } catch { } }
         }
 
         public bool ConsumeDownloadToken(string jobId, string token, out string filePath, out string filename)
