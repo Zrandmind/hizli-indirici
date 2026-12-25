@@ -13,7 +13,7 @@ Windows'ta çalışıyor. Chrome, Edge, Brave, Opera (GX dahil), Vivaldi, Helium
 - İstersen Discord için 10 MB altına sıkıştırma
 
 ## Kurulum
-1. [Releases](https://github.com/Zrandmind/hizli-indirici/releases/latest) sayfasından `HizliIndirici.exe` dosyasını indirip aç.
+1. [Releases](https://github.com/mehmettasdmir/hizli-indirici/releases/latest) sayfasından `HizliIndirici.exe` dosyasını indirip aç.
 2. **Kur ve Başlat**'a bas. Gerekli dosyalar `%LOCALAPPDATA%\HizliIndirici\` klasörüne kurulur ve program Windows açılışında arka planda başlar.
 3. Açılan sihirbazda **Tarayıcıyı Aç & Adresi Kopyala**'ya bas, adres çubuğuna yapıştırıp Enter'la ve sağ üstten **Geliştirici modu**'nu aç.
 4. **extension Klasörünü Göster**'e bas ve açılan `extension` klasörünü tarayıcıya sürükle. Bağlantı kurulunca sihirbaz yeşil onay verir.

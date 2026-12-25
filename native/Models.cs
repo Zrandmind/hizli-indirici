@@ -16,9 +16,9 @@ namespace HizliIndirici
 {
     internal static class AppConfig
     {
-        public const string AppVersion = "2.5.2";
-        public const string GitHubRepo = "Zrandmind/hizli-indirici";
-        public const string GitHubLatestReleaseUrl = "https://api.github.com/repos/Zrandmind/hizli-indirici/releases/latest";
+        public const string AppVersion = "2.5.3";
+        public const string GitHubRepo = "mehmettasdmir/hizli-indirici";
+        public const string GitHubLatestReleaseUrl = "https://api.github.com/repos/mehmettasdmir/hizli-indirici/releases/latest";
         public const string Host = "127.0.0.1";
         public const int DefaultPort = 17890;
         public static int Port = DefaultPort;

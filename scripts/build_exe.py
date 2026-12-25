@@ -189,7 +189,7 @@ def main() -> int:
                 '[assembly: AssemblyTitle("Hizli Indirici")]\n'
                 '[assembly: AssemblyDescription("Local media download service and installer for Chromium and Firefox browsers")]\n'
                 '[assembly: AssemblyProduct("Hizli Indirici")]\n'
-                '[assembly: AssemblyCompany("Zrandmind")]\n'
+                '[assembly: AssemblyCompany("mehmettasdmir")]\n'
                 f'[assembly: AssemblyVersion("{ver}.0")]\n'
                 f'[assembly: AssemblyFileVersion("{ver}.0")]\n'
                 f'[assembly: AssemblyInformationalVersion("{ver}")]\n'
