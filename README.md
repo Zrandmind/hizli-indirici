@@ -1,31 +1,33 @@
-# Hızlı İndirici (`v2.5.1`)
+# Hızlı İndirici
 
-YouTube, X, Instagram, TikTok, Reddit, SoundCloud ve Blerp'ten video/ses indirmek için bir tarayıcı eklentisi. İçeriğin üstündeki butona basıyorsun, MP3, MP4 ya da GIF olarak iniyor.
+YouTube, X, Instagram, TikTok, Reddit, SoundCloud ve Blerp'ten video ve ses indirmek için bir tarayıcı eklentisi. İçeriğin üstündeki butona basıyorsun, MP3, MP4 ya da GIF olarak iniyor.
 
-Chrome, Edge, Brave, Opera, Opera GX, Vivaldi, Helium, Arc, Yandex, Thorium ve Firefox tabanlı (Firefox, Zen, Floorp, LibreWolf, Waterfox) tarayıcılarda çalışır. Windows için, Python kurmana gerek yok.
+Windows'ta çalışıyor. Chrome, Edge, Brave, Opera (GX dahil), Vivaldi, Helium, Arc, Yandex, Thorium ve Firefox tabanlı tarayıcıları (Firefox, Zen, Floorp, LibreWolf, Waterfox) destekliyor.
 
 ## Neler yapıyor
-- MP3 (128-320 kbps)
-- MP4 (360p'den 4K'ya, video destekliyorsa)
-- GIF (istediğin saniyeden kesebiliyorsun)
-- MP3 & MP4 Kesit İndirme (istediğin dakika/saniye aralığını `00:00 – 01:30` seçerek indir)
-- YouTube Playlist Toplu İndirme (oynatma listesi içindeyken ekstra tik ile toplu kuyruğa alma)
-- İstersen Discord için 10 MB altına sıkıştırıyor
+- MP3 indirme (128-320 kbps)
+- MP4 indirme (videoda varsa 360p'den 4K'ya kadar)
+- İstediğin saniyeden kesip GIF yapma
+- Videonun ya da sesin sadece bir kısmını indirme (mesela `00:00 – 01:30`)
+- YouTube oynatma listesini topluca kuyruğa ekleme
+- İstersen Discord için 10 MB altına sıkıştırma
 
----
+## Kurulum
+1. [Releases](https://github.com/Zrandmind/hizli-indirici/releases/latest) sayfasından `HizliIndirici.exe` dosyasını indirip aç.
+2. **Kur ve Başlat**'a bas. Gerekli dosyalar `%LOCALAPPDATA%\HizliIndirici\` klasörüne kurulur ve program Windows açılışında arka planda başlar.
+3. Açılan sihirbazda **Tarayıcıyı Aç & Adresi Kopyala**'ya bas, adres çubuğuna yapıştırıp Enter'la ve sağ üstten **Geliştirici modu**'nu aç.
+4. **extension Klasörünü Göster**'e bas ve açılan `extension` klasörünü tarayıcıya sürükle. Bağlantı kurulunca sihirbaz yeşil onay verir.
 
-## Kurulum (Python Gerekmez — 2 Adım)
-1. [Releases](https://github.com/Zrandmind/hizli-indirici/releases/latest) sayfasından **`HizliIndirici.exe`** dosyasını indirip çift tıklayın ve **Kur ve Başlat** butonuna basın (gerekli araçları ve eklentiyi `%LOCALAPPDATA%\HizliIndirici\` içine kurar ve Windows başlangıcına sessizce ekler).
-2. Kurulum bitince otomatik açılan **10 saniyelik "Tarayıcıya Ekle" sihirbazında**:
-   - **Tarayıcıyı Aç & Adresi Kopyala** → adres çubuğuna `Ctrl+V → Enter` → sağ üstten **Geliştirici modu**nu açın.
-   - **extension Klasörünü Göster (Sürükle-Bırak)** → seçili gelen `extension` klasörünü tarayıcıya sürükleyip bırakın; sihirbaz bağlantıyı otomatik algılayıp yeşil onay verir.
+## Güncelleme
+- Yeni sürüm çıkınca eklenti penceresinde bildirim görünür. **Şimdi Güncelle**'ye bastıktan sonra `chrome://extensions` sayfasından eklentiyi yenile (↻).
+- İndirmeler bozulursa önce **Ayarlar → yt-dlp Güncelle**'yi dene. Aynı buton `.exe` içinde de var.
 
-## Güncelleme & Kaldırma
-- **Otomatik güncelleme (GitHub Releases):** Yeni sürüm çıktığında eklenti penceresinde **"Yeni sürüm mevcut — Şimdi Güncelle"** bildirimi görünür; tek tıkla yeni `HizliIndirici.exe` ve eklenti dosyaları güncellenir, ardından `chrome://extensions` sayfasında **Yenile (↻)** simgesine basmanız yeterlidir.
-- **yt-dlp güncellemesi:** Eklenti içindeki **Ayarlar → yt-dlp Güncelle** (veya `.exe` içindeki **yt-dlp Güncelle**) butonuna basın — servis yeniden başlamadan anında aktif olur.
-- **Kaldırma:** `HizliIndirici.exe` içinde **Kaldır**'a tıklayın ve tarayıcıdan eklentiyi kaldırın.
+## Kaldırma
+`HizliIndirici.exe` içinden **Kaldır**'a bas, sonra eklentiyi tarayıcıdan sil.
 
-## Geliştirici: Yeniden Derleme
+## Geliştiriciler için
+Derlemek ve testleri çalıştırmak için:
+
 ```powershell
 python scripts/build_exe.py
 python -m unittest discover -s tests -p "test_*.py" -v
