@@ -5,12 +5,14 @@ YouTube, X, Instagram, TikTok, Reddit, SoundCloud ve Blerp'ten video ve ses indi
 Windows'ta çalışıyor. Chrome, Edge, Brave, Opera (GX dahil), Vivaldi, Helium, Arc, Yandex, Thorium ve Firefox tabanlı tarayıcıları (Firefox, Zen, Floorp, LibreWolf, Waterfox) destekliyor.
 
 ## Neler yapıyor
-- MP3 indirme (128-320 kbps)
-- MP4 indirme (videoda varsa 360p'den 4K'ya kadar)
+- MP3 indirme (128-320 kbps, otomatik kapak fotoğrafı ve sanatçı/başlık bilgisiyle)
+- MP4 indirme (videoda varsa 360p'den 4K'ya kadar, canlı tahmini dosya boyutuyla)
 - İstediğin saniyeden kesip GIF yapma
-- Videonun ya da sesin sadece bir kısmını indirme (mesela `00:00 – 01:30`)
+- Videonun ya da sesin sadece bir kısmını indirme (çift uçlu kaydırıcıyla veya `00:00 – 01:30` yazarak)
+- Altyazı indirme (`.srt` dosyası olarak, MP4 içine gömülü veya videoya yakılmış)
 - YouTube oynatma listesini topluca kuyruğa ekleme
 - İstersen Discord için 10 MB altına sıkıştırma
+- Panodan kopyalanan linki otomatik algılayıp sekme açmadan indirme ve sağ tık menüsüyle hızlı indirme
 
 ## Kurulum
 1. [Releases](https://github.com/mehmettasdmir/hizli-indirici/releases/latest) sayfasından `HizliIndirici.exe` dosyasını indirip aç.
