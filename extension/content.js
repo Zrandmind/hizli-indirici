@@ -74,7 +74,7 @@
   ];
 
   const ACTIVE_STATUSES = new Set(["queued", "downloading", "processing", "needs_cookies", "ready"]);
-  const RING_CIRCUMFERENCE = 141.37;
+  const RING_CIRCUMFERENCE = 135.09;
   const DONE_DISPLAY_MS = 4500;
 
   function isHost(host, domain) {
@@ -248,6 +248,10 @@
       if (lum !== null) return lum < 128 ? "dark" : "light";
       return "light";
     }
+    if (SITE === "reddit") {
+      if (document.documentElement.classList.contains("theme-dark")) return "dark";
+      if (document.documentElement.classList.contains("theme-light")) return "light";
+    }
     const probes = [
       document.body,
       document.documentElement,
@@ -324,7 +328,7 @@
     ring.setAttribute("class", "hi-ring-svg");
     ring.setAttribute("viewBox", "0 0 48 48");
     ring.setAttribute("aria-hidden", "true");
-    ring.innerHTML = `<circle class="hi-ring-track" cx="24" cy="24" r="22.5"/><circle class="hi-ring-fg" cx="24" cy="24" r="22.5"/>`;
+    ring.innerHTML = `<circle class="hi-ring-track" cx="24" cy="24" r="21.5"/><circle class="hi-ring-fg" cx="24" cy="24" r="21.5"/>`;
 
     const icon = document.createElement("span");
     icon.className = "hi-icon";
@@ -414,7 +418,7 @@
     const key = extractMediaKey(url);
     const job = findBestJobForKey(key);
     const opt = !job && key ? optimisticStates.get(key) : null;
-    const isFullPill = kind === "yt-watch" || kind === "floating";
+    const isFullPill = kind === "yt-watch" || kind === "floating" || kind === "rd-post";
     const isRail = kind === "yt-short" || kind === "tt-rail" || kind === "ig-reel";
 
     let state = "idle";
@@ -1651,6 +1655,16 @@
         return { url: permalink, title: desc || document.title, videoEl: visVideo, currentTime };
       }
     }
+    if (SITE === "reddit") {
+      const post =
+        visVideo?.closest("shreddit-post") ||
+        Array.from(document.querySelectorAll("shreddit-post")).find((p) => isRedditMediaPost(p) && isInViewport(p)) ||
+        document.querySelector("shreddit-post");
+      if (post) {
+        const ctx = resolveRedditPostContext(post);
+        return { url: ctx.url, title: ctx.title, videoEl: ctx.videoEl || visVideo, currentTime };
+      }
+    }
     if (SITE === "blerp") {
       return getBlerpPageContext();
     }
@@ -1712,6 +1726,19 @@
   /* ==========================================================================
      YOUTUBE WATCH & SHORTS INJECTION (Strict Global Single-Instance Dedup)
      ========================================================================== */
+  function syncYouTubeButtonMetrics(btn, menuRenderer, topLevel) {
+    if (!btn) return;
+    const refBtn =
+      topLevel?.querySelector("button") ||
+      menuRenderer?.querySelector("button:not(.hi-yt-btn)");
+    if (!refBtn) return;
+    const cs = getComputedStyle(refBtn);
+    const h = Math.round(parseFloat(cs.height) || 0);
+    if (h >= 30 && h <= 48) {
+      btn.style.setProperty("--hi-yt-h", `${h}px`);
+    }
+  }
+
   function injectYouTubeWatchButton() {
     const p = location.pathname;
     if (p !== "/watch" && !p.startsWith("/live/")) {
@@ -1743,6 +1770,7 @@
     }
 
     if (ytInlineBtn && ytInlineBtn.isConnected) {
+      syncYouTubeButtonMetrics(ytInlineBtn, menuRenderer, topLevel);
       if (ytInlineBtn.parentElement === targetParent && ytInlineBtn.offsetParent !== null) {
         return;
       }
@@ -1774,6 +1802,7 @@
     } else {
       targetParent.appendChild(btn);
     }
+    syncYouTubeButtonMetrics(btn, menuRenderer, topLevel);
     ytInlineBtn = btn;
     registerButton(btn, "yt-watch", () => location.href);
   }
@@ -2540,6 +2569,339 @@
     }
   }
 
+  function isRedditMediaPost(post) {
+    if (!post) return false;
+    const postType = (post.getAttribute("post-type") || "").toLowerCase();
+    if (postType === "video" || postType === "gif") return true;
+    if (post.querySelector("shreddit-player, shreddit-player-2, video, [packaged-media-json], shreddit-embed")) {
+      return true;
+    }
+    const contentHref = post.getAttribute("content-href") || "";
+    if (/v\.redd\.it|redgifs\.com|streamable\.com|youtu\.be|youtube\.com|clips\.twitch\.tv/i.test(contentHref)) {
+      return true;
+    }
+    return false;
+  }
+
+  function resolveRedditPostContext(post) {
+    const rawLink =
+      post?.getAttribute("permalink") ||
+      post?.querySelector('a[slot="full-post-link"], a[href*="/comments/"]')?.getAttribute("href") ||
+      "";
+    let url = location.href;
+    if (rawLink) {
+      try {
+        url = new URL(rawLink, location.origin).href;
+      } catch {}
+    }
+    const title =
+      post?.getAttribute("post-title")?.trim() ||
+      post?.querySelector('[slot="title"], h1')?.textContent?.trim() ||
+      document.title;
+    const player = post?.querySelector("shreddit-player, shreddit-player-2");
+    const videoEl =
+      post?.querySelector("video") ||
+      player?.shadowRoot?.querySelector("video") ||
+      null;
+    return { url, title: title.slice(0, 120), videoEl };
+  }
+
+  const REDDIT_SHADOW_CSS = `
+    @keyframes hi-rd-sheen {
+      0% { transform: translateX(-120%); }
+      100% { transform: translateX(220%); }
+    }
+    @keyframes hi-rd-indet {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(260%); }
+    }
+    @keyframes hi-rd-spin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes hi-rd-bob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(1.5px); }
+    }
+    .hi-rd-btn {
+      position: relative;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+      height: var(--size-button-sm-h, 32px);
+      min-height: var(--size-button-sm-h, 32px);
+      padding: 0 12px 0 10px;
+      margin: 0;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      background: var(--color-secondary-background, #2a3236);
+      color: var(--color-neutral-content-strong, #f2f4f5);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: var(--font-label-2-size, 12px);
+      font-weight: var(--font-label-2-weight, 600);
+      line-height: 1;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      user-select: none;
+      vertical-align: middle;
+      transition: background-color 0.15s ease, color 0.15s ease, min-width 0.24s cubic-bezier(0.22, 1, 0.36, 1), padding 0.2s ease, box-shadow 0.2s ease;
+    }
+    .hi-rd-btn:hover {
+      background: var(--color-secondary-background-hover, #333d42);
+    }
+    .hi-rd-btn:active {
+      background: var(--color-secondary-background-selected, #3d494f);
+    }
+    .hi-rd-btn[data-hi-theme="light"] {
+      background: var(--color-secondary-background, #e5ebee);
+      color: var(--color-neutral-content-strong, #0f1a1c);
+    }
+    .hi-rd-btn[data-hi-theme="light"]:hover {
+      background: var(--color-secondary-background-hover, #dbe4e9);
+    }
+    .hi-rd-btn[data-hi-theme="light"]:active {
+      background: var(--color-secondary-background-selected, #cfdbe2);
+    }
+    .hi-rd-btn .hi-prog-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: var(--hi-pct, 0%);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+      overflow: hidden;
+      background: rgba(255, 69, 0, 0.24);
+      border-right: 1px solid rgba(255, 69, 0, 0.52);
+      transition: width 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+    .hi-rd-btn[data-hi-theme="light"] .hi-prog-fill {
+      background: rgba(255, 69, 0, 0.16);
+      border-right: 1px solid rgba(255, 69, 0, 0.42);
+    }
+    .hi-rd-btn .hi-prog-fill::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 55%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.16), transparent);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .hi-rd-btn .hi-btn-inner {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      min-width: 0;
+    }
+    .hi-rd-btn .hi-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .hi-rd-btn .hi-icon svg {
+      display: block;
+      width: 16px;
+      height: 16px;
+      stroke-width: 2;
+    }
+    .hi-rd-btn .hi-lbl {
+      line-height: 1;
+    }
+    .hi-rd-btn .hi-pct {
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .hi-rd-btn .hi-pct:empty,
+    .hi-rd-btn .hi-lbl:empty {
+      display: none;
+    }
+    .hi-rd-btn[data-state="downloading"] .hi-icon-dl {
+      animation: hi-rd-bob 1.25s ease-in-out infinite;
+    }
+    .hi-rd-btn[data-state="preparing"] .hi-icon-spin,
+    .hi-rd-btn[data-state="processing"] .hi-icon-spin {
+      animation: hi-rd-spin 0.9s linear infinite;
+    }
+    .hi-rd-btn[data-state="downloading"],
+    .hi-rd-btn[data-state="preparing"],
+    .hi-rd-btn[data-state="processing"] {
+      min-width: 124px;
+      padding: 0 11px;
+      border-color: rgba(255, 69, 0, 0.36);
+    }
+    .hi-rd-btn[data-state="downloading"] .hi-pct {
+      margin-left: auto;
+      padding-left: 5px;
+      font-size: 11.5px;
+      color: #ff6a33;
+    }
+    .hi-rd-btn[data-hi-theme="light"][data-state="downloading"] .hi-pct {
+      color: #d93a00;
+    }
+    .hi-rd-btn[data-state="downloading"] .hi-prog-fill {
+      opacity: 1;
+    }
+    .hi-rd-btn[data-state="downloading"] .hi-prog-fill::after {
+      opacity: 1;
+      animation: hi-rd-sheen 2.1s ease-in-out infinite;
+    }
+    .hi-rd-btn[data-state="preparing"] .hi-prog-fill,
+    .hi-rd-btn[data-state="processing"] .hi-prog-fill {
+      opacity: 1;
+      width: 100%;
+      border-right: none;
+      background: rgba(255, 69, 0, 0.1);
+    }
+    .hi-rd-btn[data-state="preparing"] .hi-prog-fill::after,
+    .hi-rd-btn[data-state="processing"] .hi-prog-fill::after {
+      opacity: 1;
+      width: 45%;
+      animation: hi-rd-indet 1.4s ease-in-out infinite;
+    }
+    .hi-rd-btn[data-state="completed"] {
+      background: rgba(34, 197, 94, 0.2);
+      color: #bbf7d0;
+    }
+    .hi-rd-btn[data-hi-theme="light"][data-state="completed"] {
+      background: rgba(22, 163, 74, 0.14);
+      color: #15803d;
+    }
+    .hi-rd-btn[data-state="error"] {
+      background: rgba(244, 63, 94, 0.2);
+      color: #fecdd3;
+    }
+    .hi-rd-btn[data-hi-theme="light"][data-state="error"] {
+      background: rgba(225, 29, 72, 0.12);
+      color: #be123c;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .hi-rd-btn .hi-prog-fill,
+      .hi-rd-btn .hi-prog-fill::after,
+      .hi-rd-btn .hi-icon-dl,
+      .hi-rd-btn .hi-icon-spin {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  `;
+
+  function ensureRedditShadowStyle(root) {
+    if (!root || root.querySelector("style[data-hi-rd-style]")) return;
+    const style = document.createElement("style");
+    style.setAttribute("data-hi-rd-style", "1");
+    style.textContent = REDDIT_SHADOW_CSS;
+    root.appendChild(style);
+  }
+
+  function injectRedditButtons() {
+    for (const post of document.querySelectorAll("shreddit-post")) {
+      if (!isRedditMediaPost(post)) continue;
+      const sr = post.shadowRoot;
+      const actionRow =
+        sr?.querySelector('div[data-testid="action-row"]') ||
+        sr?.querySelector("rpl-action-bar")?.shadowRoot?.querySelector('div[data-testid="action-row"]') ||
+        post.querySelector('div[data-testid="action-row"]');
+      if (actionRow) {
+        const staleSlotBtn = post.querySelector(':scope > .hi-rd-btn[slot="action-row-whitespace"]');
+        if (staleSlotBtn && staleSlotBtn !== actionRow.querySelector(".hi-rd-btn")) {
+          staleSlotBtn.remove();
+        }
+        if (actionRow.querySelector(".hi-rd-btn")?.isConnected) continue;
+        const styleRoot = actionRow.getRootNode?.() instanceof ShadowRoot ? actionRow.getRootNode() : null;
+        if (styleRoot) ensureRedditShadowStyle(styleRoot);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "hi-rd-btn";
+        createPillInner(btn, "İndir");
+        btn.setAttribute("aria-label", "Videoyu indir");
+        bindRailClickStoppers(btn);
+        btn.addEventListener("click", (e) => {
+          if (!e.isTrusted) return;
+          e.preventDefault();
+          e.stopPropagation();
+          openMenu(btn, resolveRedditPostContext(post));
+        });
+        const shareSlot = actionRow.querySelector('slot[name="share-button"]');
+        const trailingAuto = actionRow.querySelector(".ms-auto");
+        if (shareSlot && shareSlot.parentElement === actionRow) {
+          shareSlot.insertAdjacentElement("afterend", btn);
+        } else if (trailingAuto && trailingAuto.parentElement === actionRow) {
+          actionRow.insertBefore(btn, trailingAuto);
+        } else {
+          actionRow.appendChild(btn);
+        }
+        registerButton(btn, "rd-post", () => resolveRedditPostContext(post).url);
+        continue;
+      }
+
+      if (post.querySelector(".hi-rd-btn")?.isConnected) continue;
+      if (sr?.querySelector('slot[name="action-row-whitespace"]')) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "hi-rd-btn";
+        btn.setAttribute("slot", "action-row-whitespace");
+        createPillInner(btn, "İndir");
+        btn.setAttribute("aria-label", "Videoyu indir");
+        bindRailClickStoppers(btn);
+        btn.addEventListener("click", (e) => {
+          if (!e.isTrusted) return;
+          e.preventDefault();
+          e.stopPropagation();
+          openMenu(btn, resolveRedditPostContext(post));
+        });
+        post.appendChild(btn);
+        registerButton(btn, "rd-post", () => resolveRedditPostContext(post).url);
+      }
+    }
+
+    for (const thing of document.querySelectorAll(".thing.link")) {
+      const dataUrl = thing.getAttribute("data-url") || "";
+      const hasMedia =
+        /v\.redd\.it|redgifs\.com|streamable\.com|youtu\.be|youtube\.com|clips\.twitch\.tv/i.test(dataUrl) ||
+        Boolean(thing.querySelector("video, .expando-button.video, .reddit-video-player-root"));
+      if (!hasMedia) continue;
+      const buttonsList = thing.querySelector("ul.flat-list.buttons");
+      if (!buttonsList || buttonsList.querySelector(".hi-rd-btn")) continue;
+
+      const li = document.createElement("li");
+      li.className = "hi-rd-old-item";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "hi-rd-btn hi-rd-old";
+      createPillInner(btn, "İndir");
+      btn.setAttribute("aria-label", "Videoyu indir");
+      const rawPerma = thing.getAttribute("data-permalink") || "";
+      const getOldUrl = () => {
+        if (rawPerma) {
+          try {
+            return new URL(rawPerma, location.origin).href;
+          } catch {}
+        }
+        return location.href;
+      };
+      btn.addEventListener("click", (e) => {
+        if (!e.isTrusted) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const title = thing.querySelector("a.title")?.textContent?.trim() || document.title;
+        openMenu(btn, { url: getOldUrl(), title: title.slice(0, 120), videoEl: thing.querySelector("video") });
+      });
+      li.appendChild(btn);
+      buttonsList.appendChild(li);
+      registerButton(btn, "rd-post", getOldUrl);
+    }
+  }
+
   /* ==========================================================================
      BLERP.COM
      ========================================================================== */
@@ -2848,6 +3210,8 @@
       injectInstagramButtons();
     } else if (SITE === "tiktok") {
       injectTikTokButtons();
+    } else if (SITE === "reddit") {
+      injectRedditButtons();
     } else if (SITE === "blerp") {
       injectBlerpButtons();
     }
@@ -2918,6 +3282,7 @@
       if (
         SITE === "instagram" ||
         SITE === "tiktok" ||
+        SITE === "reddit" ||
         SITE === "blerp" ||
         (SITE === "youtube" && location.pathname.startsWith("/shorts/"))
       ) {
@@ -2978,7 +3343,7 @@
     }
   }
 
-  const HI_BTN_SELECTOR = ".hi-yt-btn, .hi-rail-btn, .hi-x-btn, .hi-bar-btn, .hi-media-btn, .hi-blerp-btn";
+  const HI_BTN_SELECTOR = ".hi-yt-btn, .hi-rail-btn, .hi-x-btn, .hi-bar-btn, .hi-media-btn, .hi-blerp-btn, .hi-rd-btn";
 
   const observer = new MutationObserver((mutations) => {
     if (!chrome.runtime?.id) {

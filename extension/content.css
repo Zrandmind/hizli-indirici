@@ -95,17 +95,18 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  height: 36px;
-  padding: 0 16px;
+  height: var(--hi-yt-h, 36px);
+  min-height: var(--hi-yt-h, 36px);
+  padding: 0 16px 0 12px;
   margin: 0 0 0 8px;
   border: none;
-  border-radius: 18px;
+  border-radius: 9999px;
   background: rgba(255, 255, 255, 0.1);
   color: #f1f1f1;
   font-family: "Roboto", "Arial", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 14px;
   font-weight: 500;
-  line-height: 36px;
+  line-height: 1;
   letter-spacing: 0;
   cursor: pointer;
   white-space: nowrap;
@@ -136,9 +137,17 @@
   background: rgba(0, 0, 0, 0.16);
 }
 
+.hi-yt-btn .hi-btn-inner {
+  gap: 5px;
+}
+
+.hi-yt-btn .hi-lbl {
+  line-height: 1;
+}
+
 .hi-yt-btn .hi-icon svg {
-  width: 19px;
-  height: 19px;
+  width: 20px;
+  height: 20px;
 }
 
 .hi-yt-btn .hi-prog-fill {
@@ -159,7 +168,7 @@
 .hi-yt-btn[data-state="preparing"],
 .hi-yt-btn[data-state="processing"] {
   min-width: 148px;
-  padding: 0 13px;
+  padding: 0 13px 0 12px;
   background: rgba(255, 255, 255, 0.08);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
 }
@@ -172,7 +181,7 @@
 }
 
 .hi-yt-btn[data-state="downloading"] .hi-btn-inner {
-  gap: 8px;
+  gap: 6px;
 }
 
 .hi-yt-btn[data-state="downloading"] .hi-pct {
@@ -301,43 +310,84 @@
   width: auto;
 }
 
-/* TikTok vertical action bar exact 48px circle + bold counter-style label (YouTube Shorts formula) */
 .hi-rail-btn.hi-tt-rail {
-  margin: 6px 0 8px 0;
+  margin: 8px 0 6px 0;
   min-width: 48px;
   width: auto;
-  gap: 5px;
+  gap: 6px;
+  font-family: "TikTokFont", "Proxima Nova", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.hi-rail-btn.hi-tt-rail[data-hi-theme="light"] {
+  color: #161823;
 }
 
 .hi-rail-btn.hi-tt-rail .hi-rail-circle {
   width: 48px;
   height: 48px;
   background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  transition: background-color 0.16s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s ease;
 }
 
-.hi-rail-btn.hi-tt-rail:hover .hi-rail-circle {
-  background: rgba(255, 255, 255, 0.22);
+.hi-rail-btn.hi-tt-rail[data-state="idle"]:hover .hi-rail-circle {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fe2c55;
+  transform: scale(1.04);
 }
 
 .hi-rail-btn.hi-tt-rail[data-hi-theme="light"] .hi-rail-circle {
-  background: rgba(22, 24, 35, 0.07);
+  background: rgba(22, 24, 35, 0.06);
+  color: #161823;
 }
 
-.hi-rail-btn.hi-tt-rail[data-hi-theme="light"]:hover .hi-rail-circle {
-  background: rgba(22, 24, 35, 0.14);
+.hi-rail-btn.hi-tt-rail[data-hi-theme="light"][data-state="idle"]:hover .hi-rail-circle {
+  background: rgba(22, 24, 35, 0.12);
+  color: #fe2c55;
+}
+
+.hi-rail-btn.hi-tt-rail .hi-icon svg {
+  width: 23px;
+  height: 23px;
+  stroke-width: 2.35;
 }
 
 .hi-rail-btn.hi-tt-rail .hi-rail-lbl {
   font-weight: 700;
   font-size: 12px;
+  line-height: 16px;
+  color: rgba(255, 255, 255, 0.75);
 }
 
-/* Instagram Reels desktop right-side vertical stack (YouTube Shorts circular icon + ring + label formula) */
+.hi-rail-btn.hi-tt-rail[data-hi-theme="light"] .hi-rail-lbl {
+  color: rgba(22, 24, 35, 0.75);
+}
+
+.hi-rail-btn.hi-tt-rail[data-state="downloading"] .hi-rail-circle,
+.hi-rail-btn.hi-tt-rail[data-state="preparing"] .hi-rail-circle,
+.hi-rail-btn.hi-tt-rail[data-state="processing"] .hi-rail-circle {
+  background: rgba(254, 44, 85, 0.16);
+  color: #fe2c55;
+}
+
+.hi-rail-btn.hi-tt-rail[data-state="downloading"] .hi-rail-lbl,
+.hi-rail-btn.hi-tt-rail[data-state="preparing"] .hi-rail-lbl,
+.hi-rail-btn.hi-tt-rail[data-state="processing"] .hi-rail-lbl {
+  color: #fe2c55;
+}
+
+.hi-rail-btn.hi-tt-rail .hi-ring-track {
+  stroke: rgba(254, 44, 85, 0.22);
+  stroke-width: 3;
+}
+
 .hi-rail-btn.hi-ig-reel {
-  margin: 6px 0 10px 0;
-  min-width: 44px;
+  margin: 4px 0 8px 0;
+  min-width: 40px;
   width: auto;
-  gap: 4px;
+  gap: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   color: #f5f5f5;
 }
 
@@ -346,49 +396,73 @@
 }
 
 .hi-rail-btn.hi-ig-reel .hi-rail-circle {
-  width: 44px;
-  height: 44px;
-  background: rgba(255, 255, 255, 0.13);
+  width: 40px;
+  height: 40px;
+  background: transparent;
+  color: inherit;
+  transition: opacity 0.15s ease, transform 0.15s ease, color 0.15s ease;
 }
 
 .hi-rail-btn.hi-ig-reel:hover .hi-rail-circle {
-  background: rgba(255, 255, 255, 0.23);
+  background: transparent;
+  opacity: 0.65;
+  transform: scale(1.06);
 }
 
 .hi-rail-btn.hi-ig-reel[data-hi-theme="light"] .hi-rail-circle {
-  background: rgba(0, 0, 0, 0.06);
+  background: transparent;
 }
 
 .hi-rail-btn.hi-ig-reel[data-hi-theme="light"]:hover .hi-rail-circle {
-  background: rgba(0, 0, 0, 0.12);
+  background: transparent;
+  opacity: 0.6;
 }
 
 .hi-rail-btn.hi-ig-reel .hi-icon svg {
-  width: 21px;
-  height: 21px;
-  stroke-width: 2;
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.9;
 }
 
 .hi-rail-btn.hi-ig-reel .hi-ring-svg {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
+}
+
+.hi-rail-btn.hi-ig-reel .hi-ring-track {
+  stroke: rgba(255, 255, 255, 0.24);
+  stroke-width: 2.2;
+}
+
+.hi-rail-btn.hi-ig-reel[data-hi-theme="light"] .hi-ring-track {
+  stroke: rgba(0, 0, 0, 0.16);
 }
 
 .hi-rail-btn.hi-ig-reel[data-state="downloading"] .hi-rail-circle,
 .hi-rail-btn.hi-ig-reel[data-state="preparing"] .hi-rail-circle,
 .hi-rail-btn.hi-ig-reel[data-state="processing"] .hi-rail-circle {
-  background: rgba(255, 255, 255, 0.16);
+  background: transparent;
+  color: #e1306c;
 }
 
-.hi-rail-btn.hi-ig-reel[data-hi-theme="light"][data-state="downloading"] .hi-rail-circle,
-.hi-rail-btn.hi-ig-reel[data-hi-theme="light"][data-state="preparing"] .hi-rail-circle,
-.hi-rail-btn.hi-ig-reel[data-hi-theme="light"][data-state="processing"] .hi-rail-circle {
-  background: rgba(0, 0, 0, 0.09);
+.hi-rail-btn.hi-ig-reel[data-state="error"] .hi-rail-circle {
+  background: transparent;
+  color: #ed4956;
 }
 
 .hi-rail-btn.hi-ig-reel .hi-rail-lbl {
-  font-size: 11.5px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  margin-top: -4px;
+  transition: margin-top 0.18s ease;
+}
+
+.hi-rail-btn.hi-ig-reel[data-state="downloading"] .hi-rail-lbl,
+.hi-rail-btn.hi-ig-reel[data-state="preparing"] .hi-rail-lbl,
+.hi-rail-btn.hi-ig-reel[data-state="processing"] .hi-rail-lbl,
+.hi-rail-btn.hi-ig-reel[data-state="completed"] .hi-rail-lbl {
+  margin-top: 2px;
 }
 
 .hi-ring-svg {
@@ -424,8 +498,8 @@
   stroke: #ffffff;
   stroke-width: 2.8;
   stroke-linecap: round;
-  stroke-dasharray: 141.37;
-  stroke-dashoffset: var(--hi-ring, 141.37);
+  stroke-dasharray: 135.09;
+  stroke-dashoffset: var(--hi-ring, 135.09);
   transition: stroke-dashoffset 0.35s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.2s ease;
 }
 
@@ -435,19 +509,21 @@
 
 .hi-rail-btn.hi-tt-rail .hi-ring-fg {
   stroke: #fe2c55;
+  stroke-width: 3;
 }
 
 .hi-rail-btn.hi-ig-reel .hi-ring-fg {
-  stroke: #ffffff;
-}
-
-.hi-rail-btn.hi-ig-reel[data-hi-theme="light"] .hi-ring-fg {
-  stroke: #000000;
+  stroke: #e1306c;
+  stroke-width: 2.2;
 }
 
 .hi-rail-btn[data-state="completed"] .hi-ring-fg {
   stroke: #30d158;
   stroke-dashoffset: 0;
+}
+
+.hi-rail-btn[data-hi-theme="light"][data-state="completed"] .hi-ring-fg {
+  stroke: #16a34a;
 }
 
 .hi-rail-btn[data-state="completed"] .hi-rail-circle {
@@ -466,6 +542,12 @@
 .hi-rail-btn[data-hi-theme="light"][data-state="error"] .hi-rail-circle {
   background: rgba(220, 38, 38, 0.14);
   color: #b91c1c;
+}
+
+.hi-rail-btn.hi-ig-reel[data-state="error"] .hi-rail-circle,
+.hi-rail-btn.hi-ig-reel[data-hi-theme="light"][data-state="error"] .hi-rail-circle {
+  background: transparent;
+  color: #ed4956;
 }
 
 .hi-rail-lbl {
@@ -932,6 +1014,164 @@
   opacity: 1;
   background: rgba(225, 29, 72, 0.9);
   border-color: rgba(255, 255, 255, 0.25);
+}
+
+.hi-rd-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: var(--size-button-sm-h, 32px);
+  min-height: var(--size-button-sm-h, 32px);
+  padding: 0 12px 0 10px;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--color-secondary-background, #2a3236);
+  color: var(--color-neutral-content-strong, #f2f4f5);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: var(--font-label-2-size, 12px);
+  font-weight: var(--font-label-2-weight, 600);
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  user-select: none;
+  vertical-align: middle;
+  transition: background-color 0.15s ease, color 0.15s ease, min-width 0.24s cubic-bezier(0.22, 1, 0.36, 1), padding 0.2s ease, box-shadow 0.2s ease;
+}
+
+.hi-rd-btn[slot="action-row-whitespace"] {
+  margin-left: 8px;
+}
+
+.hi-rd-btn:hover {
+  background: var(--color-secondary-background-hover, #333d42);
+}
+
+.hi-rd-btn:active {
+  background: var(--color-secondary-background-selected, #3d494f);
+}
+
+.hi-rd-btn[data-hi-theme="light"] {
+  background: var(--color-secondary-background, #e5ebee);
+  color: var(--color-neutral-content-strong, #0f1a1c);
+}
+
+.hi-rd-btn[data-hi-theme="light"]:hover {
+  background: var(--color-secondary-background-hover, #dbe4e9);
+}
+
+.hi-rd-btn[data-hi-theme="light"]:active {
+  background: var(--color-secondary-background-selected, #cfdbe2);
+}
+
+.hi-rd-btn .hi-btn-inner {
+  gap: 6px;
+}
+
+.hi-rd-btn .hi-lbl {
+  line-height: 1;
+}
+
+.hi-rd-btn .hi-icon svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+}
+
+.hi-rd-btn .hi-prog-fill {
+  background: rgba(255, 69, 0, 0.24);
+  border-right: 1px solid rgba(255, 69, 0, 0.52);
+}
+
+.hi-rd-btn[data-hi-theme="light"] .hi-prog-fill {
+  background: rgba(255, 69, 0, 0.16);
+  border-right: 1px solid rgba(255, 69, 0, 0.42);
+}
+
+.hi-rd-btn[data-state="downloading"],
+.hi-rd-btn[data-state="preparing"],
+.hi-rd-btn[data-state="processing"] {
+  min-width: 124px;
+  padding: 0 11px;
+  border-color: rgba(255, 69, 0, 0.36);
+}
+
+.hi-rd-btn[data-state="downloading"] .hi-pct {
+  margin-left: auto;
+  padding-left: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #ff6a33;
+}
+
+.hi-rd-btn[data-hi-theme="light"][data-state="downloading"] .hi-pct {
+  color: #d93a00;
+}
+
+.hi-rd-btn[data-state="downloading"] .hi-prog-fill {
+  opacity: 1;
+}
+
+.hi-rd-btn[data-state="downloading"] .hi-prog-fill::after {
+  opacity: 1;
+  animation: hi-sheen 2.1s ease-in-out infinite;
+}
+
+.hi-rd-btn[data-state="preparing"] .hi-prog-fill,
+.hi-rd-btn[data-state="processing"] .hi-prog-fill {
+  opacity: 1;
+  width: 100%;
+  border-right: none;
+  background: rgba(255, 69, 0, 0.1);
+}
+
+.hi-rd-btn[data-state="preparing"] .hi-prog-fill::after,
+.hi-rd-btn[data-state="processing"] .hi-prog-fill::after {
+  opacity: 1;
+  width: 45%;
+  animation: hi-indeterminate 1.4s ease-in-out infinite;
+}
+
+.hi-rd-btn[data-state="completed"] {
+  background: rgba(34, 197, 94, 0.2);
+  color: #bbf7d0;
+}
+
+.hi-rd-btn[data-hi-theme="light"][data-state="completed"] {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+
+.hi-rd-btn[data-state="error"] {
+  background: rgba(244, 63, 94, 0.2);
+  color: #fecdd3;
+}
+
+.hi-rd-btn[data-hi-theme="light"][data-state="error"] {
+  background: rgba(225, 29, 72, 0.12);
+  color: #be123c;
+}
+
+.hi-rd-old-item {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.hi-rd-btn.hi-rd-old {
+  height: 22px;
+  min-height: 22px;
+  padding: 0 8px 0 6px;
+  margin: 0 0 0 4px;
+  font-size: 11px;
+}
+
+.hi-rd-btn.hi-rd-old .hi-icon svg {
+  width: 13px;
+  height: 13px;
 }
 
 @media (prefers-reduced-motion: reduce) {
