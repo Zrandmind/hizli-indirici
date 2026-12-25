@@ -284,22 +284,20 @@ namespace HizliIndirici
             {
                 req.Path = req.RawTarget.Substring(0, qIdx);
                 string qs = req.RawTarget.Substring(qIdx + 1);
-                try
+                foreach (string pair in qs.Split('&'))
                 {
-                    foreach (string pair in qs.Split('&'))
+                    if (string.IsNullOrEmpty(pair)) continue;
+                    int eq = pair.IndexOf('=');
+                    string rawK = eq >= 0 ? pair.Substring(0, eq) : pair;
+                    string rawV = eq >= 0 ? pair.Substring(eq + 1) : "";
+                    string k, v;
+                    if (!TryUnescapeQueryPart(rawK, out k) || !TryUnescapeQueryPart(rawV, out v))
                     {
-                        if (string.IsNullOrEmpty(pair)) continue;
-                        int eq = pair.IndexOf('=');
-                        string k = eq >= 0 ? Uri.UnescapeDataString(pair.Substring(0, eq)) : Uri.UnescapeDataString(pair);
-                        string v = eq >= 0 ? Uri.UnescapeDataString(pair.Substring(eq + 1)) : "";
-                        req.Query[k] = v;
+                        req.BadRequest = true;
+                        req.BadRequestReason = "Ge\u00e7ersiz sorgu dizesi.";
+                        return req;
                     }
-                }
-                catch (UriFormatException)
-                {
-                    req.BadRequest = true;
-                    req.BadRequestReason = "Ge\u00e7ersiz sorgu dizesi.";
-                    return req;
+                    req.Query[k] = v;
                 }
             }
             else
@@ -363,6 +361,37 @@ namespace HizliIndirici
                 }
             }
             return req;
+        }
+
+        private static bool IsHexDigit(char c)
+        {
+            return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+        }
+
+        private static bool TryUnescapeQueryPart(string raw, out string decoded)
+        {
+            decoded = "";
+            if (string.IsNullOrEmpty(raw)) return true;
+            for (int i = 0; i < raw.Length; i++)
+            {
+                if (raw[i] == '%')
+                {
+                    if (i + 2 >= raw.Length || !IsHexDigit(raw[i + 1]) || !IsHexDigit(raw[i + 2]))
+                    {
+                        return false;
+                    }
+                    i += 2;
+                }
+            }
+            try
+            {
+                decoded = Uri.UnescapeDataString(raw);
+                return true;
+            }
+            catch (UriFormatException)
+            {
+                return false;
+            }
         }
 
         private static string GetHeader(HttpRequest req, string name)

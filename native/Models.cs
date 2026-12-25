@@ -16,7 +16,7 @@ namespace HizliIndirici
 {
     internal static class AppConfig
     {
-        public const string AppVersion = "2.4.11";
+        public const string AppVersion = "2.4.12";
         public const string GitHubRepo = "Zrandmind/hizli-indirici";
         public const string GitHubLatestReleaseUrl = "https://api.github.com/repos/Zrandmind/hizli-indirici/releases/latest";
         public const string Host = "127.0.0.1";

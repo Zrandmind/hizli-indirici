@@ -1217,9 +1217,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             const state = await getTrackedState();
             const dlId = state.browserDownloads[`job_${message.jobId}`];
             if (typeof dlId === "number" && message.preferBrowserDownload) {
-              chrome.downloads.show(dlId);
-              sendResponse({ ok: true });
-              break;
+              try {
+                await Promise.resolve(chrome.downloads.show(dlId));
+                sendResponse({ ok: true });
+                break;
+              } catch {}
             }
             let res = null;
             try {
