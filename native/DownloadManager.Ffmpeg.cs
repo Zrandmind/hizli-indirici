@@ -406,5 +406,46 @@ namespace HizliIndirici
             }
             return filePath;
         }
+
+        private static string EscapeFfmpegSubtitlePath(string path)
+        {
+            string norm = (path ?? "").Replace("\\", "/");
+            norm = norm.Replace(":", "\\:");
+            norm = norm.Replace("'", "'\\''");
+            return norm;
+        }
+
+        private string BurnSubtitlesIfNeeded(Job job, string videoPath, string srtPath, string jobDir)
+        {
+            if (string.IsNullOrEmpty(videoPath) || !File.Exists(videoPath) || string.IsNullOrEmpty(srtPath) || !File.Exists(srtPath))
+            {
+                return videoPath;
+            }
+            string outVideo = Path.Combine(jobDir, "burned_sub.mp4");
+            string threads = Math.Max(2, Math.Min(Environment.ProcessorCount - 1, 6)).ToString(CultureInfo.InvariantCulture);
+            string escapedSrt = EscapeFfmpegSubtitlePath(srtPath);
+            List<string> args = new List<string>
+            {
+                "-y",
+                "-i", videoPath,
+                "-vf", "subtitles='" + escapedSrt + "'",
+                "-c:v", "libx264",
+                "-preset", "veryfast",
+                "-crf", "22",
+                "-pix_fmt", "yuv420p",
+                "-c:a", "copy",
+                "-movflags", "+faststart",
+                "-threads", threads,
+                outVideo
+            };
+            bool ok = RunFfmpeg(job, args, 300000);
+            if (ok && File.Exists(outVideo) && new FileInfo(outVideo).Length > 0)
+            {
+                try { File.Delete(videoPath); } catch { }
+                return outVideo;
+            }
+            try { if (File.Exists(outVideo)) File.Delete(outVideo); } catch { }
+            return videoPath;
+        }
     }
 }

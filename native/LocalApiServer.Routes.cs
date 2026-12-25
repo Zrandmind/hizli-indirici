@@ -476,8 +476,10 @@ namespace HizliIndirici
 
             string bitrate = SecurityUtils.NormalizeAudioBitrate(rawBitrate);
             int? fps = SecurityUtils.NormalizeFps(rawFps, fmt);
+            string subtitleMode = SecurityUtils.NormalizeSubtitleMode(JsonUtil.GetString(body, "subtitle_mode", "off"));
+            string subtitleLang = SecurityUtils.NormalizeSubtitleLang(JsonUtil.GetString(body, "subtitle_lang", "tr"));
             bool discordLimit = JsonUtil.GetBool(body, "discord_limit", false);
-            if (fmt == "2160p" || fmt == "1440p") discordLimit = false;
+            if (fmt == "2160p" || fmt == "1440p" || fmt == "srt") discordLimit = false;
             bool playlistMode = JsonUtil.GetBool(body, "playlist_mode", false);
             double? clipStart, clipDuration;
             SecurityUtils.NormalizeClipRange(rawStart, rawDur, fmt, out clipStart, out clipDuration);
@@ -508,7 +510,7 @@ namespace HizliIndirici
             }
 
             string platform = platformOverride ?? SecurityUtils.DetectPlatform(url);
-            string ext = fmt == "mp3" ? ".mp3" : (fmt == "gif" ? ".gif" : ".mp4");
+            string ext = fmt == "mp3" ? ".mp3" : (fmt == "gif" ? ".gif" : (fmt == "srt" ? ".srt" : ".mp4"));
             string safeTitle = SecurityUtils.SanitizeFilename(title, platform.ToLowerInvariant() + (platform == "Blerp" || platform == "SoundCloud" ? "_ses" : "_video"));
             string suggestedName = safeTitle + ext;
 
@@ -540,7 +542,7 @@ namespace HizliIndirici
                     string itemOut = plFolder != null ? Path.Combine(plFolder, itemTitle + ext) : null;
                     try
                     {
-                        Dictionary<string, object> snap = _manager.StartJob(itemUrl, fmt, itemTitle, plSaveMode, itemOut, bitrate, fps, discordLimit, null, null, null, validReferer, validOriginHdr, validUa, null, null, null);
+                        Dictionary<string, object> snap = _manager.StartJob(itemUrl, fmt, itemTitle, plSaveMode, itemOut, bitrate, fps, discordLimit, null, null, null, validReferer, validOriginHdr, validUa, null, null, null, subtitleMode, subtitleLang);
                         startedJobs.Add(snap);
                     }
                     catch (InvalidOperationException)
@@ -582,7 +584,7 @@ namespace HizliIndirici
                     string fmtDisp = fmt == "2160p" ? "4K" : (fmt == "1440p" ? "2K" : fmt.ToUpperInvariant());
                     string qLabel = fmt == "mp3"
                         ? ("MP3 " + bitrate + " kbps")
-                        : (fmt == "gif" ? "GIF" : (fps.HasValue ? (fmtDisp + " " + fps.Value + " FPS") : fmtDisp));
+                        : (fmt == "gif" ? "GIF" : (fmt == "srt" ? "SRT Altyaz\u0131" : (fps.HasValue ? (fmtDisp + " " + fps.Value + " FPS") : fmtDisp)));
                     if (discordLimit) qLabel += " \u00b7 Discord <10 MB";
 
                     string chosen = ShowSaveFileDialog(
@@ -615,7 +617,7 @@ namespace HizliIndirici
 
             try
             {
-                Dictionary<string, object> snap = _manager.StartJob(url, fmt, safeTitle, saveMode, outputPath, bitrate, fps, discordLimit, clipStart, clipDuration, platformOverride, validReferer, validOriginHdr, validUa, validImageUrl, audioBlobId, imageBlobId);
+                Dictionary<string, object> snap = _manager.StartJob(url, fmt, safeTitle, saveMode, outputPath, bitrate, fps, discordLimit, clipStart, clipDuration, platformOverride, validReferer, validOriginHdr, validUa, validImageUrl, audioBlobId, imageBlobId, subtitleMode, subtitleLang);
                 Dictionary<string, object> res = new Dictionary<string, object>();
                 res["ok"] = true;
                 res["status"] = "started";

@@ -30,8 +30,12 @@ namespace HizliIndirici
 
                 bool isAudio = job.Format == "mp3";
                 bool isGif = job.Format == "gif";
-                string preConvertExt = isAudio ? ".mp3" : ".mp4";
-                string expectedExt = isAudio ? ".mp3" : (isGif ? ".gif" : ".mp4");
+                bool isSrt = job.Format == "srt";
+                string subMode = SecurityUtils.NormalizeSubtitleMode(job.SubtitleMode);
+                string subLangSpec = SecurityUtils.BuildSubtitleLangSpec(job.SubtitleLang);
+                bool wantsSubs = isSrt || (!isAudio && !isGif && (subMode == "soft" || subMode == "hard"));
+                string preConvertExt = isAudio ? ".mp3" : (isSrt ? ".srt" : ".mp4");
+                string expectedExt = isAudio ? ".mp3" : (isGif ? ".gif" : (isSrt ? ".srt" : ".mp4"));
                 double gifSectionOffset = 0.0;
                 bool usedGifSection = false;
                 string resultFile = null;
@@ -69,13 +73,38 @@ namespace HizliIndirici
                     "--retry-sleep", job.Platform == "Web" ? "fragment:exp=2:20" : "fragment:exp=1:15",
                     "--concurrent-fragments", job.Platform == "Web" ? "6" : "4",
                     "--downloader-args", "ffmpeg_i:-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5",
-                    "-f", selector,
                     "-P", "home:" + jobDir,
                     "-o", "media.%(ext)s",
                     "--progress-template", "download:HI_PROG|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(progress.fragment_index)s|%(progress.fragment_count)s|%(progress.filename)s",
                     "--progress-template", "postprocess:HI_PP|%(progress.status)s",
                     "--print", "after_move:HI_TITLE|%(title)s"
                 };
+
+                if (isSrt)
+                {
+                    args.Add("--skip-download");
+                }
+                else
+                {
+                    args.Add("-f");
+                    args.Add(selector);
+                }
+
+                if (wantsSubs)
+                {
+                    args.Add("--write-subs");
+                    args.Add("--write-auto-subs");
+                    args.Add("--sub-format");
+                    args.Add("srt/vtt/best");
+                    args.Add("--convert-subs");
+                    args.Add("srt");
+                    args.Add("--sub-langs");
+                    args.Add(subLangSpec);
+                    if (!isSrt && subMode == "soft")
+                    {
+                        args.Add("--embed-subs");
+                    }
+                }
 
                 if (!string.IsNullOrEmpty(job.Referer))
                 {
@@ -132,7 +161,7 @@ namespace HizliIndirici
                     args.Add("--force-keyframes-at-cuts");
                     usedGifSection = true;
                 }
-                else if (!isGif && (job.ClipStart.HasValue || job.ClipDuration.HasValue))
+                else if (!isGif && !isSrt && (job.ClipStart.HasValue || job.ClipDuration.HasValue))
                 {
                     double secStart = Math.Max(0.0, job.ClipStart ?? 0.0);
                     string sectionSpec = job.ClipDuration.HasValue
@@ -192,10 +221,14 @@ namespace HizliIndirici
                     args.Add("mp3");
                     args.Add("--audio-quality");
                     args.Add(job.AudioBitrate + "K");
+                    args.Add("--embed-thumbnail");
+                    args.Add("--convert-thumbnails");
+                    args.Add("jpg");
+                    args.Add("--embed-metadata");
                     args.Add("--postprocessor-args");
                     args.Add("ffmpeg:-threads " + Math.Max(2, Math.Min(Environment.ProcessorCount - 1, 6)).ToString(CultureInfo.InvariantCulture));
                 }
-                else if (!isGif)
+                else if (!isGif && !isSrt)
                 {
                     args.Add("--merge-output-format");
                     args.Add("mp4");
@@ -532,14 +565,44 @@ namespace HizliIndirici
                 }
                 if (candidates.Count == 0)
                 {
+                    if (isSrt)
+                    {
+                        throw new InvalidOperationException("Bu videoda indirilebilir altyaz\u0131 bulunamad\u0131.");
+                    }
                     throw new InvalidOperationException("\u0130ndirilen dosya olu\u015fturulamad\u0131.");
                 }
 
                 List<string> preferred = candidates.Where(c => string.Equals(Path.GetExtension(c), preConvertExt, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (isSrt && preferred.Count == 0)
+                {
+                    throw new InvalidOperationException("Bu videoda indirilebilir altyaz\u0131 bulunamad\u0131.");
+                }
                 resultFile = (preferred.Count > 0 ? preferred : candidates).OrderByDescending(c => new FileInfo(c).Length).First();
                 }
 
-                if (isGif)
+                if (!isSrt && !isAudio && !isGif && subMode == "hard")
+                {
+                    string prefTag = "." + (job.SubtitleLang == "en" ? "en" : "tr") + ".";
+                    string srtCandidate = Directory.GetFiles(jobDir, "*.srt")
+                        .Where(f => new FileInfo(f).Length > 0)
+                        .OrderByDescending(f => Path.GetFileName(f).IndexOf(prefTag, StringComparison.OrdinalIgnoreCase) >= 0 ? 1 : 0)
+                        .ThenByDescending(f => new FileInfo(f).Length)
+                        .FirstOrDefault();
+                    if (!string.IsNullOrEmpty(srtCandidate))
+                    {
+                        lock (_lock)
+                        {
+                            if (job.CancelRequested) throw new InvalidOperationException("__HI_CANCELLED__");
+                            job.Status = "processing"; job.Progress = 99.0; job.Speed = ""; job.Eta = ""; job.UpdatedAt = DateTime.UtcNow;
+                        }
+                        resultFile = BurnSubtitlesIfNeeded(job, resultFile, srtCandidate, jobDir);
+                    }
+                }
+
+                if (isSrt)
+                {
+                }
+                else if (isGif)
                 {
                     lock (_lock)
                     {

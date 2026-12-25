@@ -16,7 +16,7 @@ namespace HizliIndirici
 {
     internal static class AppConfig
     {
-        public const string AppVersion = "2.5.3";
+        public const string AppVersion = "2.5.4";
         public const string GitHubRepo = "mehmettasdmir/hizli-indirici";
         public const string GitHubLatestReleaseUrl = "https://api.github.com/repos/mehmettasdmir/hizli-indirici/releases/latest";
         public const string Host = "127.0.0.1";
@@ -244,6 +244,8 @@ namespace HizliIndirici
         public string ImageUrl;
         public string AudioBlobId;
         public string ImageBlobId;
+        public string SubtitleMode;
+        public string SubtitleLang;
         public volatile bool CancelRequested;
         public System.Diagnostics.Process RunningProcess;
 
@@ -260,6 +262,8 @@ namespace HizliIndirici
             d["fps"] = Fps;
             d["audio_bitrate"] = AudioBitrate;
             d["discord_limit"] = DiscordLimit;
+            d["subtitle_mode"] = SubtitleMode ?? "off";
+            d["subtitle_lang"] = SubtitleLang ?? "tr";
             d["output_path"] = OutputPath;
             d["filename"] = Filename;
             d["status"] = Status;

@@ -21,6 +21,14 @@ const discordLimitEl = document.getElementById("discordLimit");
 const clipStartInputEl = document.getElementById("clipStartInput");
 const clipEndInputEl = document.getElementById("clipEndInput");
 const clipNowBtnEl = document.getElementById("clipNowBtn");
+const clipDurChipEl = document.getElementById("clipDurChip");
+const clipSliderWrapEl = document.getElementById("clipSliderWrap");
+const clipSliderFillEl = document.getElementById("clipSliderFill");
+const clipRangeStartEl = document.getElementById("clipRangeStart");
+const clipRangeEndEl = document.getElementById("clipRangeEnd");
+const subtitleModeEl = document.getElementById("subtitleMode");
+const subtitleLangEl = document.getElementById("subtitleLang");
+const srtDownloadBtnEl = document.getElementById("srtDownloadBtn");
 const playlistBarEl = document.getElementById("playlistBar");
 const playlistModeEl = document.getElementById("playlistMode");
 const versionInfoEl = document.getElementById("versionInfo");
@@ -40,6 +48,46 @@ let serviceOnline = false;
 let settingsLoaded = false;
 let jobsRenderSeq = 0;
 let lastRenderedJobs = [];
+let activeVideoDuration = 0;
+
+function syncClipSliderVisuals() {
+  if (!clipSliderWrapEl || activeVideoDuration <= 1) return;
+  const max = activeVideoDuration;
+  const s = Math.max(0, Math.min(max - 1, Number(clipRangeStartEl.value) || 0));
+  const e = Math.max(s + 1, Math.min(max, Number(clipRangeEndEl.value) || max));
+  clipRangeStartEl.value = String(s);
+  clipRangeEndEl.value = String(e);
+  if (clipSliderFillEl) {
+    clipSliderFillEl.style.left = `${(s / max) * 100}%`;
+    clipSliderFillEl.style.width = `${((e - s) / max) * 100}%`;
+  }
+  if (clipDurChipEl) {
+    const isTrimmed = s > 0 || e < max;
+    clipDurChipEl.textContent = formatSecondsToClock(e - s);
+    clipDurChipEl.classList.toggle("hidden", !isTrimmed);
+  }
+}
+
+function configureClipSlider(durationSec) {
+  const dur = Number.isFinite(durationSec) && durationSec > 1 ? Math.floor(durationSec) : 0;
+  activeVideoDuration = dur;
+  if (!clipSliderWrapEl || !clipRangeStartEl || !clipRangeEndEl) return;
+  if (dur <= 1) {
+    clipSliderWrapEl.classList.add("hidden");
+    if (clipDurChipEl) clipDurChipEl.classList.add("hidden");
+    return;
+  }
+  clipRangeStartEl.min = "0";
+  clipRangeStartEl.max = String(dur);
+  clipRangeEndEl.min = "0";
+  clipRangeEndEl.max = String(dur);
+  const sVal = parseTimeToSeconds(clipStartInputEl?.value);
+  const eVal = parseTimeToSeconds(clipEndInputEl?.value);
+  clipRangeStartEl.value = String(sVal !== null ? Math.min(dur - 1, Math.floor(sVal)) : 0);
+  clipRangeEndEl.value = String(eVal !== null ? Math.min(dur, Math.floor(eVal)) : dur);
+  clipSliderWrapEl.classList.remove("hidden");
+  syncClipSliderVisuals();
+}
 
 function canStartDownload() {
   return Boolean(detectSite(activeTab?.url)) && serviceOnline && !requestInFlight;
@@ -638,6 +686,8 @@ async function loadSettings() {
     audioBitrateEl.value = String(s.audioBitrate || "320");
     showFloatingEl.checked = s.showFloatingButton !== false;
     discordLimitEl.checked = Boolean(s.discordLimit);
+    if (subtitleModeEl) subtitleModeEl.value = s.subtitleMode || "off";
+    if (subtitleLangEl) subtitleLangEl.value = s.subtitleLang || "tr";
     settingsLoaded = true;
   } catch {
   }
@@ -668,6 +718,7 @@ function setButtonsEnabled(enabled) {
   for (const btn of formatButtons) btn.disabled = !enabled;
   for (const pill of subPills) pill.disabled = !enabled;
   for (const cell of fmtCells) cell.classList.toggle("disabled", !enabled);
+  if (srtDownloadBtnEl) srtDownloadBtnEl.disabled = !enabled;
 }
 
 async function initActiveTab() {
@@ -695,6 +746,7 @@ async function initActiveTab() {
       setButtonsEnabled(canStartDownload());
     }
     updateUhdRow(ctx?.qualities);
+    configureClipSlider(ctx?.duration);
     const hasPlaylist = isYouTubePlaylistUrl(activeTab?.url);
     if (playlistBarEl) playlistBarEl.classList.toggle("hidden", !hasPlaylist);
     if (playlistModeEl) {
@@ -710,6 +762,7 @@ async function initActiveTab() {
     siteChipText.textContent = "Video Yok";
     tabTitleEl.textContent = "YouTube, X, Instagram, TikTok, Reddit, SoundCloud veya Blerp açın.";
     updateUhdRow(null);
+    configureClipSlider(0);
     if (playlistBarEl) playlistBarEl.classList.add("hidden");
     if (playlistModeEl) playlistModeEl.checked = false;
     setButtonsEnabled(false);
@@ -724,17 +777,21 @@ async function runPopupDownload(
   document.activeElement?.blur?.();
   requestInFlight = true;
   setButtonsEnabled(false);
-  const isUhd = format === "2160p" || format === "1440p";
+  const isUhd = format === "2160p" || format === "1440p" || format === "srt";
   const useDiscord = isUhd ? false : settingsLoaded ? Boolean(discordLimitEl.checked) : null;
+  const subMode = subtitleModeEl ? subtitleModeEl.value : "off";
+  const subLang = subtitleLangEl ? subtitleLangEl.value : "tr";
   const fmtDisp = formatDisplay(format);
   let label =
     format === "mp3"
       ? `MP3 ${audioBitrate || audioBitrateEl.value}K`
       : format === "gif"
         ? "GIF"
-        : fps
-          ? `${fmtDisp} ${fps}FPS`
-          : fmtDisp;
+        : format === "srt"
+          ? `Altyazı (${subLang.toUpperCase()})`
+          : fps
+            ? `${fmtDisp} ${fps}FPS`
+            : fmtDisp;
   if (useDiscord) label += " · <10MB";
 
   showFeedback(
@@ -783,6 +840,8 @@ async function runPopupDownload(
       clipDuration: effDuration,
       clipEnd,
       playlistMode: usePlaylist,
+      subtitleMode: subMode,
+      subtitleLang: subLang,
       imageUrl: ctx?.imageUrl || null,
       title: ctx?.title || activeTab.title || "",
       tabId: activeTab.id,
@@ -813,8 +872,67 @@ for (const btn of formatButtons) {
 if (clipNowBtnEl) {
   clipNowBtnEl.addEventListener("click", async () => {
     const ctx = await resolveActiveVideoContext();
-    if (clipStartInputEl) clipStartInputEl.value = formatSecondsToClock(ctx?.currentTime || 0);
+    const cur = Math.floor(ctx?.currentTime || 0);
+    if (clipStartInputEl) clipStartInputEl.value = formatSecondsToClock(cur);
+    if (activeVideoDuration > 1 && clipRangeStartEl) {
+      clipRangeStartEl.value = String(Math.min(activeVideoDuration - 1, cur));
+      if (Number(clipRangeEndEl.value) <= cur) {
+        clipRangeEndEl.value = String(activeVideoDuration);
+      }
+      syncClipSliderVisuals();
+    }
   });
+}
+
+if (clipRangeStartEl && clipRangeEndEl) {
+  clipRangeStartEl.addEventListener("input", () => {
+    let s = Number(clipRangeStartEl.value) || 0;
+    const e = Number(clipRangeEndEl.value) || activeVideoDuration;
+    if (s >= e) s = Math.max(0, e - 1);
+    clipRangeStartEl.value = String(s);
+    if (clipStartInputEl) clipStartInputEl.value = s > 0 ? formatSecondsToClock(s) : "";
+    if (clipEndInputEl && e < activeVideoDuration) clipEndInputEl.value = formatSecondsToClock(e);
+    syncClipSliderVisuals();
+  });
+  clipRangeEndEl.addEventListener("input", () => {
+    const s = Number(clipRangeStartEl.value) || 0;
+    let e = Number(clipRangeEndEl.value) || activeVideoDuration;
+    if (e <= s) e = Math.min(activeVideoDuration, s + 1);
+    clipRangeEndEl.value = String(e);
+    if (clipEndInputEl) clipEndInputEl.value = e < activeVideoDuration ? formatSecondsToClock(e) : "";
+    if (clipStartInputEl && s > 0) clipStartInputEl.value = formatSecondsToClock(s);
+    syncClipSliderVisuals();
+  });
+}
+
+if (clipStartInputEl) {
+  clipStartInputEl.addEventListener("input", () => {
+    if (activeVideoDuration <= 1 || !clipRangeStartEl) return;
+    const s = parseTimeToSeconds(clipStartInputEl.value);
+    clipRangeStartEl.value = String(s !== null ? Math.min(activeVideoDuration - 1, Math.floor(s)) : 0);
+    syncClipSliderVisuals();
+  });
+}
+
+if (clipEndInputEl) {
+  clipEndInputEl.addEventListener("input", () => {
+    if (activeVideoDuration <= 1 || !clipRangeEndEl) return;
+    const e = parseTimeToSeconds(clipEndInputEl.value);
+    clipRangeEndEl.value = String(e !== null ? Math.min(activeVideoDuration, Math.floor(e)) : activeVideoDuration);
+    syncClipSliderVisuals();
+  });
+}
+
+if (subtitleModeEl) {
+  subtitleModeEl.addEventListener("change", () => persistSettings({ subtitleMode: subtitleModeEl.value }));
+}
+
+if (subtitleLangEl) {
+  subtitleLangEl.addEventListener("change", () => persistSettings({ subtitleLang: subtitleLangEl.value }));
+}
+
+if (srtDownloadBtnEl) {
+  srtDownloadBtnEl.addEventListener("click", () => runPopupDownload("srt"));
 }
 
 for (const pill of subPills) {

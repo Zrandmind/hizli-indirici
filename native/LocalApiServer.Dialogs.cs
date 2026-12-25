@@ -239,6 +239,8 @@ namespace HizliIndirici
                             dlg.Filter = "MP3 Ses Dosyas\u0131 (*.mp3)|*.mp3|T\u00fcm Dosyalar (*.*)|*.*";
                         else if (defaultExt == ".gif")
                             dlg.Filter = "GIF Animasyon (*.gif)|*.gif|T\u00fcm Dosyalar (*.*)|*.*";
+                        else if (defaultExt == ".srt")
+                            dlg.Filter = "SRT Altyaz\u0131 (*.srt)|*.srt|T\u00fcm Dosyalar (*.*)|*.*";
                         else
                             dlg.Filter = "MP4 Video Dosyas\u0131 (*.mp4)|*.mp4|T\u00fcm Dosyalar (*.*)|*.*";
 

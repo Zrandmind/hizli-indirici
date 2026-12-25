@@ -601,10 +601,12 @@ namespace HizliIndirici
             string userAgent = null,
             string imageUrl = null,
             string audioBlobId = null,
-            string imageBlobId = null)
+            string imageBlobId = null,
+            string subtitleMode = "off",
+            string subtitleLang = "tr")
         {
             string jobId = Guid.NewGuid().ToString("N").Substring(0, 12);
-            string ext = fmt == "mp3" ? ".mp3" : (fmt == "gif" ? ".gif" : ".mp4");
+            string ext = fmt == "mp3" ? ".mp3" : (fmt == "gif" ? ".gif" : (fmt == "srt" ? ".srt" : ".mp4"));
             string platform = !string.IsNullOrEmpty(platformOverride) ? platformOverride : SecurityUtils.DetectPlatform(url);
             string safeTitle = SecurityUtils.SanitizeFilename(title, platform.ToLowerInvariant() + "_" + jobId.Substring(0, 6));
             string filename = !string.IsNullOrEmpty(outputPath) ? Path.GetFileName(outputPath) : safeTitle + ext;
@@ -619,6 +621,8 @@ namespace HizliIndirici
             job.ImageUrl = imageUrl;
             job.AudioBlobId = string.IsNullOrWhiteSpace(audioBlobId) ? null : audioBlobId.Trim();
             job.ImageBlobId = string.IsNullOrWhiteSpace(imageBlobId) ? null : imageBlobId.Trim();
+            job.SubtitleMode = SecurityUtils.NormalizeSubtitleMode(subtitleMode);
+            job.SubtitleLang = SecurityUtils.NormalizeSubtitleLang(subtitleLang);
             job.Format = fmt;
             job.Title = safeTitle;
             job.SaveMode = saveMode;

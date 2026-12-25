@@ -18,8 +18,31 @@ namespace HizliIndirici
     {
         public static readonly HashSet<string> ValidFormats = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "mp3", "gif", "2160p", "1440p", "1080p", "720p", "480p", "360p", "best"
+            "mp3", "gif", "srt", "2160p", "1440p", "1080p", "720p", "480p", "360p", "best"
         };
+
+        public static string NormalizeSubtitleMode(string raw)
+        {
+            string s = (raw ?? "").Trim().ToLowerInvariant();
+            if (s == "soft" || s == "hard") return s;
+            return "off";
+        }
+
+        public static string NormalizeSubtitleLang(string raw)
+        {
+            string s = (raw ?? "").Trim().ToLowerInvariant();
+            if (s == "tr" || s == "en" || s == "tr,en" || s == "auto") return s;
+            return "tr";
+        }
+
+        public static string BuildSubtitleLangSpec(string lang)
+        {
+            string norm = NormalizeSubtitleLang(lang);
+            if (norm == "en") return "en.*,en";
+            if (norm == "tr,en") return "tr.*,tr,en.*,en";
+            if (norm == "auto") return "tr.*,tr,en.*,en,.*-orig";
+            return "tr.*,tr";
+        }
 
         public static readonly HashSet<int> ValidFps = new HashSet<int> { 30, 45, 60 };
         public static readonly HashSet<string> ValidAudioBitrates = new HashSet<string> { "320", "256", "192", "128" };

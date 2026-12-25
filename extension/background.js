@@ -9,6 +9,8 @@ const DEFAULT_SETTINGS = {
   audioBitrate: "320",
   showFloatingButton: true,
   discordLimit: false,
+  subtitleMode: "off",
+  subtitleLang: "tr",
 };
 
 const FORMAT_ITEMS = [
@@ -18,6 +20,7 @@ const FORMAT_ITEMS = [
   { id: "480p", label: "MP4 — 480p (SD)" },
   { id: "360p", label: "MP4 — 360p (Küçük)" },
   { id: "gif", label: "GIF (Animasyon)" },
+  { id: "srt", label: "Altyazı (.srt)" },
 ];
 
 const SUPPORTED_HOSTS = [
@@ -618,19 +621,36 @@ async function setupContextMenus() {
   try {
     await chrome.contextMenus.removeAll();
     const ignoreErr = () => void chrome.runtime.lastError;
+    const sitePatterns = [
+      "*://*.youtube.com/*",
+      "*://youtu.be/*",
+      "*://*.x.com/*",
+      "*://*.twitter.com/*",
+      "*://*.instagram.com/*",
+      "*://*.tiktok.com/*",
+      "*://*.reddit.com/*",
+      "*://redd.it/*",
+      "*://v.redd.it/*",
+      "*://*.soundcloud.com/*",
+      "*://*.blerp.com/*",
+    ];
+
     chrome.contextMenus.create(
       {
         id: "hi-root",
-        title: "Hızlı İndir",
-        contexts: ["page", "link", "video"],
-        documentUrlPatterns: [
-          "*://*.youtube.com/*",
-          "*://*.x.com/*",
-          "*://*.twitter.com/*",
-          "*://*.instagram.com/*",
-          "*://*.tiktok.com/*",
-          "*://*.blerp.com/*",
-        ],
+        title: "Hızlı İndirici ile İndir",
+        contexts: ["page", "video", "audio"],
+        documentUrlPatterns: sitePatterns,
+      },
+      ignoreErr
+    );
+
+    chrome.contextMenus.create(
+      {
+        id: "hi-root-link",
+        title: "Bağlantıyı Hızlı İndirici ile İndir",
+        contexts: ["link"],
+        targetUrlPatterns: sitePatterns,
       },
       ignoreErr
     );
@@ -641,7 +661,16 @@ async function setupContextMenus() {
           id: `hi-fmt-${item.id}`,
           parentId: "hi-root",
           title: item.label,
-          contexts: ["page", "link", "video"],
+          contexts: ["page", "video", "audio"],
+        },
+        ignoreErr
+      );
+      chrome.contextMenus.create(
+        {
+          id: `hi-link-fmt-${item.id}`,
+          parentId: "hi-root-link",
+          title: item.label,
+          contexts: ["link"],
         },
         ignoreErr
       );
@@ -721,6 +750,8 @@ async function startDownload({
   clipDuration = null,
   clipEnd = null,
   playlistMode = false,
+  subtitleMode = null,
+  subtitleLang = null,
   imageUrl = null,
   quietToast = false,
 }) {
@@ -735,7 +766,9 @@ async function startDownload({
   const settings = await getSettings();
   const chosenBitrate = audioBitrate ? String(audioBitrate) : settings.audioBitrate;
   const chosenFps = fps ? Number(fps) : null;
-  const isUhd = format === "2160p" || format === "1440p";
+  const chosenSubMode = typeof subtitleMode === "string" ? subtitleMode : (settings.subtitleMode || "off");
+  const chosenSubLang = typeof subtitleLang === "string" ? subtitleLang : (settings.subtitleLang || "tr");
+  const isUhd = format === "2160p" || format === "1440p" || format === "srt";
   const useDiscord = isUhd
     ? false
     : typeof discordLimit === "boolean"
@@ -747,9 +780,11 @@ async function startDownload({
       ? `MP3 ${chosenBitrate}K`
       : format === "gif"
         ? "GIF"
-        : chosenFps
-          ? `${fmtDisp} ${chosenFps}FPS`
-          : fmtDisp;
+        : format === "srt"
+          ? `Altyazı (${chosenSubLang.toUpperCase()})`
+          : chosenFps
+            ? `${fmtDisp} ${chosenFps}FPS`
+            : fmtDisp;
   if (useDiscord) label += " · <10MB";
 
   if (!quietToast) {
@@ -834,6 +869,8 @@ async function startDownload({
         clip_duration: clipDuration,
         clip_end: clipEnd,
         playlist_mode: Boolean(playlistMode),
+        subtitle_mode: chosenSubMode,
+        subtitle_lang: chosenSubLang,
       }),
     });
   } catch {
@@ -1078,10 +1115,19 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 });
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  if (!String(info.menuItemId).startsWith("hi-fmt-")) return;
-  const format = String(info.menuItemId).replace("hi-fmt-", "");
-  const isLinkTarget = Boolean(info.linkUrl && isVideoLinkUrl(info.linkUrl));
-  let targetUrl = isLinkTarget ? info.linkUrl : tab?.url || info.pageUrl || "";
+  const rawId = String(info.menuItemId || "");
+  let format = "";
+  let forcedLink = false;
+  if (rawId.startsWith("hi-link-fmt-")) {
+    format = rawId.replace("hi-link-fmt-", "");
+    forcedLink = true;
+  } else if (rawId.startsWith("hi-fmt-")) {
+    format = rawId.replace("hi-fmt-", "");
+  } else {
+    return;
+  }
+  const isLinkTarget = forcedLink || Boolean(info.linkUrl && isVideoLinkUrl(info.linkUrl));
+  let targetUrl = isLinkTarget && info.linkUrl ? info.linkUrl : tab?.url || info.pageUrl || "";
   let title = isLinkTarget && info.linkUrl !== tab?.url ? "" : tab?.title || "";
   let imageUrl = null;
   let clipStart = null;
@@ -1128,6 +1174,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             clipDuration: message.clipDuration ?? null,
             clipEnd: message.clipEnd ?? null,
             playlistMode: Boolean(message.playlistMode),
+            subtitleMode: typeof message.subtitleMode === "string" ? message.subtitleMode : null,
+            subtitleLang: typeof message.subtitleLang === "string" ? message.subtitleLang : null,
             imageUrl: message.imageUrl || null,
             title: message.title || sender?.tab?.title || "",
             tabId: message.tabId || sender?.tab?.id,

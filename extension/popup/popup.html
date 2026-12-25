@@ -119,12 +119,38 @@
         </div>
       </div>
 
-      <div class="clip-bar" title="İsteğe bağlı: sadece belirli dakika/saniye aralığını MP3 veya MP4 olarak indir (boş bırakırsan tamamı iner)">
-        <span class="clip-label">Kesit</span>
-        <input type="text" id="clipStartInput" class="clip-input" placeholder="00:00" inputmode="numeric" maxlength="10" aria-label="Başlangıç zamanı" />
-        <span class="clip-sep">–</span>
-        <input type="text" id="clipEndInput" class="clip-input" placeholder="01:30" inputmode="numeric" maxlength="10" aria-label="Bitiş zamanı" />
-        <button type="button" id="clipNowBtn" class="clip-now-btn" title="Videonun şu anki saniyesini başlangıca yaz">Şu An</button>
+      <div class="clip-box" title="İsteğe bağlı: sadece belirli dakika/saniye aralığını MP3 veya MP4 olarak indir (boş bırakırsan tamamı iner)">
+        <div class="clip-bar">
+          <span class="clip-label">Kesit</span>
+          <input type="text" id="clipStartInput" class="clip-input" placeholder="00:00" inputmode="numeric" maxlength="10" aria-label="Başlangıç zamanı" />
+          <span class="clip-sep">–</span>
+          <input type="text" id="clipEndInput" class="clip-input" placeholder="01:30" inputmode="numeric" maxlength="10" aria-label="Bitiş zamanı" />
+          <span id="clipDurChip" class="clip-dur-chip hidden">00:00</span>
+          <button type="button" id="clipNowBtn" class="clip-now-btn" title="Videonun şu anki saniyesini başlangıca yaz">Şu An</button>
+        </div>
+        <div id="clipSliderWrap" class="clip-slider-wrap hidden">
+          <div class="clip-slider-track">
+            <div id="clipSliderFill" class="clip-slider-fill"></div>
+          </div>
+          <input type="range" id="clipRangeStart" class="clip-range" min="0" max="100" value="0" step="1" aria-label="Kesit başlangıç kaydırıcı" />
+          <input type="range" id="clipRangeEnd" class="clip-range" min="0" max="100" value="100" step="1" aria-label="Kesit bitiş kaydırıcı" />
+        </div>
+      </div>
+
+      <div class="sub-bar" title="YouTube/video altyazısını MP4 içine gömebilir, videoya yakabilir veya sadece .srt olarak indirebilirsin">
+        <span class="sub-label">Altyazı</span>
+        <select id="subtitleMode" class="sub-select" aria-label="Altyazı modu">
+          <option value="off">Kapalı</option>
+          <option value="soft">MP4 Göm</option>
+          <option value="hard">Videoya Yak</option>
+        </select>
+        <select id="subtitleLang" class="sub-select lang" aria-label="Altyazı dili">
+          <option value="tr">TR</option>
+          <option value="en">EN</option>
+          <option value="tr,en">TR+EN</option>
+          <option value="auto">Oto</option>
+        </select>
+        <button type="button" id="srtDownloadBtn" class="srt-btn" title="Sadece .srt altyazı dosyasını indir">.SRT</button>
       </div>
 
       <label id="playlistBar" class="discord-bar playlist-bar hidden" title="İşaretlenirse oynatma listesindeki tüm videolar (en fazla 25) seçtiğin formatta toplu indirilir">
