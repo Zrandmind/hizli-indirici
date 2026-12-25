@@ -242,6 +242,12 @@ h2 {
   text-overflow: ellipsis;
 }
 
+.quality-panel.no-video .tab-title {
+  margin-bottom: 0;
+  white-space: normal;
+  line-height: 1.4;
+}
+
 .row-uhd {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

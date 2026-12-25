@@ -4,6 +4,8 @@ const offlineBanner = document.getElementById("offlineBanner");
 const versionBanner = document.getElementById("versionBanner");
 const siteChip = document.getElementById("siteChip");
 const siteChipText = document.getElementById("siteChipText");
+const qualityPanelEl = document.getElementById("qualityPanel");
+const videoControlsEl = document.getElementById("videoControls");
 const tabTitleEl = document.getElementById("tabTitle");
 const actionFeedback = document.getElementById("actionFeedback");
 const updateFeedback = document.getElementById("updateFeedback");
@@ -726,6 +728,8 @@ async function initActiveTab() {
   activeTab = tab || null;
   const site = detectSite(activeTab?.url);
   if (site) {
+    if (qualityPanelEl) qualityPanelEl.classList.remove("no-video");
+    if (videoControlsEl) videoControlsEl.classList.remove("hidden");
     siteChip.dataset.site = site;
     siteChipText.textContent = site;
     tabTitleEl.textContent = activeTab.title || activeTab.url;
@@ -758,6 +762,8 @@ async function initActiveTab() {
       }
     }
   } else {
+    if (qualityPanelEl) qualityPanelEl.classList.add("no-video");
+    if (videoControlsEl) videoControlsEl.classList.add("hidden");
     siteChip.dataset.site = "none";
     siteChipText.textContent = "Video Yok";
     tabTitleEl.textContent = "YouTube, X, Instagram, TikTok, Reddit, SoundCloud veya Blerp açın.";

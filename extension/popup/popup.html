@@ -32,9 +32,10 @@
 
     <div id="versionBanner" class="banner warn hidden"></div>
 
-    <section class="panel quality-panel">
+    <section id="qualityPanel" class="panel quality-panel no-video">
       <p id="tabTitle" class="tab-title">Sekme kontrol ediliyor...</p>
 
+      <div id="videoControls" class="video-controls hidden">
       <div id="uhdRow" class="row-uhd hidden">
         <div id="cell4k" class="fmt-cell align-left hidden">
           <button type="button" class="fmt-btn uhd" data-format="2160p">
@@ -174,6 +175,7 @@
           <span class="toggle-track"></span>
         </span>
       </label>
+      </div>
 
       <p id="actionFeedback" class="feedback hidden"></p>
     </section>
