@@ -15,7 +15,7 @@ Chrome, Edge, Brave, Opera, Opera GX, Vivaldi, Helium, Arc, Yandex, Thorium ve F
 ---
 
 ## Kurulum (Python Gerekmez — 2 Adım)
-1. **`HizliIndirici.exe`** dosyasına çift tıklayıp **Kur ve Başlat** butonuna basın (gerekli araçları ve eklentiyi `%LOCALAPPDATA%\HizliIndirici\` içine kurar ve Windows başlangıcına sessizce ekler).
+1. [Releases](https://github.com/Zrandmind/hizli-indirici/releases/latest) sayfasından **`HizliIndirici.exe`** dosyasını indirip çift tıklayın ve **Kur ve Başlat** butonuna basın (gerekli araçları ve eklentiyi `%LOCALAPPDATA%\HizliIndirici\` içine kurar ve Windows başlangıcına sessizce ekler).
 2. Kurulum bitince otomatik açılan **10 saniyelik "Tarayıcıya Ekle" sihirbazında**:
    - **Tarayıcıyı Aç & Adresi Kopyala** → adres çubuğuna `Ctrl+V → Enter` → sağ üstten **Geliştirici modu**nu açın.
    - **extension Klasörünü Göster (Sürükle-Bırak)** → seçili gelen `extension` klasörünü tarayıcıya sürükleyip bırakın; sihirbaz bağlantıyı otomatik algılayıp yeşil onay verir.

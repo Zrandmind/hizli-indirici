@@ -3,3 +3,5 @@
 **/__pycache__/
 *.pyc
 HizliIndirici.exe.tmp
+HizliIndirici.exe
+HizliIndirici-firefox.xpi
