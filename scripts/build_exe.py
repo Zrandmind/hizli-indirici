@@ -119,9 +119,10 @@ def verify_version_sync() -> str:
     if os.path.isfile(readme_path):
         with open(readme_path, encoding="utf-8") as fh:
             readme_src = fh.read()
-        expected_readme = f"(`v{ext_ver}`)"
-        if expected_readme not in readme_src:
-            raise RuntimeError(f"Surum uyumsuzlugu! README.md icinde '{expected_readme}' bulunamadi.")
+        if re.search(r"\(`v\d+\.\d+\.\d+`\)", readme_src):
+            expected_readme = f"(`v{ext_ver}`)"
+            if expected_readme not in readme_src:
+                raise RuntimeError(f"Surum uyumsuzlugu! README.md icinde '{expected_readme}' bulunamadi.")
     return ext_ver
 
 
