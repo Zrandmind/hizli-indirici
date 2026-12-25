@@ -134,6 +134,18 @@ def main() -> int:
         app_manifest = os.path.join(td, "app.manifest")
         with open(app_manifest, "w", encoding="utf-8") as mf:
             mf.write(APP_MANIFEST_XML.replace("2.0.1.0", f"{ver}.0"))
+        asm_info = os.path.join(td, "AssemblyInfo.cs")
+        with open(asm_info, "w", encoding="utf-8") as af:
+            af.write(
+                "using System.Reflection;\n"
+                '[assembly: AssemblyTitle("Hizli Indirici")]\n'
+                '[assembly: AssemblyDescription("Local media download service and installer for Chromium browsers")]\n'
+                '[assembly: AssemblyProduct("Hizli Indirici")]\n'
+                '[assembly: AssemblyCompany("Zrandmind")]\n'
+                f'[assembly: AssemblyVersion("{ver}.0")]\n'
+                f'[assembly: AssemblyFileVersion("{ver}.0")]\n'
+                f'[assembly: AssemblyInformationalVersion("{ver}")]\n'
+            )
         build_extension_zip(ext_zip)
         build_ico_from_pngs(
             [
@@ -163,6 +175,7 @@ def main() -> int:
             "/reference:System.IO.Compression.dll",
             "/reference:System.IO.Compression.FileSystem.dll",
             "/reference:System.Web.Extensions.dll",
+            asm_info,
         ] + [os.path.join(NATIVE_DIR, f) for f in CS_FILES]
 
         proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
