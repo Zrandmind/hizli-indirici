@@ -158,33 +158,33 @@ namespace HizliIndirici
                 Path.Combine(pf, "Chromium", "Application", "chrome.exe")
             }, false);
 
-            TryAddBrowser(found, seenPaths, "Mozilla Firefox", "about:debugging#/runtime/this-firefox", "firefox.exe", new[]
+            TryAddBrowser(found, seenPaths, "Mozilla Firefox", "about:addons", "firefox.exe", new[]
             {
                 Path.Combine(pf, "Mozilla Firefox", "firefox.exe"),
                 Path.Combine(pf86, "Mozilla Firefox", "firefox.exe"),
                 Path.Combine(local, "Mozilla Firefox", "firefox.exe")
             }, true);
 
-            TryAddBrowser(found, seenPaths, "Zen Browser", "about:debugging#/runtime/this-firefox", "zen.exe", new[]
+            TryAddBrowser(found, seenPaths, "Zen Browser", "about:addons", "zen.exe", new[]
             {
                 Path.Combine(pf, "Zen Browser", "zen.exe"),
                 Path.Combine(local, "Programs", "Zen Browser", "zen.exe"),
                 Path.Combine(local, "Zen Browser", "zen.exe")
             }, true);
 
-            TryAddBrowser(found, seenPaths, "Floorp", "about:debugging#/runtime/this-firefox", "floorp.exe", new[]
+            TryAddBrowser(found, seenPaths, "Floorp", "about:addons", "floorp.exe", new[]
             {
                 Path.Combine(pf, "Ablaze Floorp", "floorp.exe"),
                 Path.Combine(local, "Ablaze Floorp", "floorp.exe")
             }, true);
 
-            TryAddBrowser(found, seenPaths, "LibreWolf", "about:debugging#/runtime/this-firefox", "librewolf.exe", new[]
+            TryAddBrowser(found, seenPaths, "LibreWolf", "about:addons", "librewolf.exe", new[]
             {
                 Path.Combine(pf, "LibreWolf", "librewolf.exe"),
                 Path.Combine(local, "LibreWolf", "librewolf.exe")
             }, true);
 
-            TryAddBrowser(found, seenPaths, "Waterfox", "about:debugging#/runtime/this-firefox", "waterfox.exe", new[]
+            TryAddBrowser(found, seenPaths, "Waterfox", "about:addons", "waterfox.exe", new[]
             {
                 Path.Combine(pf, "Waterfox", "waterfox.exe"),
                 Path.Combine(local, "Waterfox", "waterfox.exe")
@@ -209,8 +209,9 @@ namespace HizliIndirici
 
         public static bool OpenFirefoxExtensionFolderSelected()
         {
-            string manifestPath = Path.Combine(AppConfig.ExtensionFirefoxDir, "manifest.json");
-            string target = File.Exists(manifestPath) ? manifestPath : AppConfig.ExtensionFirefoxDir;
+            string target = File.Exists(AppConfig.FirefoxXpiPath)
+                ? AppConfig.FirefoxXpiPath
+                : Path.Combine(AppConfig.ExtensionFirefoxDir, "manifest.json");
             if (!File.Exists(target) && !Directory.Exists(target)) return false;
             try
             {
@@ -225,10 +226,17 @@ namespace HizliIndirici
 
         public static bool LaunchBrowser(BrowserInfo browser)
         {
+            return LaunchBrowserWithTarget(browser, null);
+        }
+
+        public static bool LaunchBrowserWithTarget(BrowserInfo browser, string targetArg)
+        {
             if (browser == null || string.IsNullOrEmpty(browser.ExePath) || !File.Exists(browser.ExePath)) return false;
             try
             {
-                ProcessStartInfo psi = new ProcessStartInfo(browser.ExePath);
+                ProcessStartInfo psi = string.IsNullOrEmpty(targetArg)
+                    ? new ProcessStartInfo(browser.ExePath)
+                    : new ProcessStartInfo(browser.ExePath, "\"" + targetArg + "\"");
                 psi.UseShellExecute = true;
                 using (Process p = Process.Start(psi)) { }
                 return true;

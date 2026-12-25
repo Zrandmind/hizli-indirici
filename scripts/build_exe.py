@@ -155,6 +155,20 @@ APP_MANIFEST_XML = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 """
 
 
+def is_matching_signed_xpi(xpi_path: str, expected_ver: str) -> bool:
+    if not os.path.isfile(xpi_path):
+        return False
+    try:
+        with zipfile.ZipFile(xpi_path, "r") as zf:
+            names = set(zf.namelist())
+            if "META-INF/mozilla.rsa" not in names or "manifest.json" not in names:
+                return False
+            m = json.loads(zf.read("manifest.json").decode("utf-8"))
+            return m.get("version") == expected_ver
+    except Exception:
+        return False
+
+
 def main() -> int:
     if not os.path.isfile(CSC_PATH):
         raise FileNotFoundError(f".NET csc.exe bulunamadi: {CSC_PATH}")
@@ -180,9 +194,13 @@ def main() -> int:
                 f'[assembly: AssemblyInformationalVersion("{ver}")]\n'
             )
         build_extension_zip(ext_zip)
-        build_firefox_extension_zip(ext_ff_zip)
-        with open(ext_ff_zip, "rb") as src_xpi, open(OUT_XPI, "wb") as dst_xpi:
-            dst_xpi.write(src_xpi.read())
+        if is_matching_signed_xpi(OUT_XPI, ver):
+            with open(OUT_XPI, "rb") as src_xpi, open(ext_ff_zip, "wb") as dst_ff:
+                dst_ff.write(src_xpi.read())
+        else:
+            build_firefox_extension_zip(ext_ff_zip)
+            with open(ext_ff_zip, "rb") as src_xpi, open(OUT_XPI, "wb") as dst_xpi:
+                dst_xpi.write(src_xpi.read())
         build_ico_from_pngs(
             [
                 (16, os.path.join(EXT_DIR, "icons", "icon-16.png")),

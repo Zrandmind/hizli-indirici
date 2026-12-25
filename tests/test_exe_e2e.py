@@ -97,7 +97,7 @@ class TestNativeExeArtifacts(unittest.TestCase):
                         h_disk = hashlib.sha256(fh.read()).hexdigest()
                     self.assertEqual(h_zip, h_disk, f"SHA-256 mismatch for {rel}")
             with zipfile.ZipFile(out_ff_zip, "r") as zf_ff:
-                ff_names = sorted(zf_ff.namelist())
+                ff_names = sorted(n for n in zf_ff.namelist() if not n.startswith("META-INF/") and not n.endswith("/"))
                 self.assertEqual(len(ff_names), 12)
                 ff_manifest = json.loads(zf_ff.read("manifest.json").decode("utf-8"))
                 self.assertEqual(ff_manifest["version"], EXPECTED_VERSION)
@@ -107,6 +107,10 @@ class TestNativeExeArtifacts(unittest.TestCase):
                     disk_rel = "manifest.firefox.json" if rel == "manifest.json" else rel
                     disk_path = os.path.join(EXT_DIR, disk_rel.replace("/", os.sep))
                     self.assertTrue(os.path.isfile(disk_path), f"Missing on disk: {disk_rel}")
+                    if rel == "manifest.json":
+                        with open(disk_path, encoding="utf-8") as fh:
+                            self.assertEqual(json.loads(zf_ff.read(rel).decode("utf-8")), json.load(fh))
+                        continue
                     with open(disk_path, "rb") as fh:
                         h_disk = hashlib.sha256(fh.read()).hexdigest()
                     self.assertEqual(

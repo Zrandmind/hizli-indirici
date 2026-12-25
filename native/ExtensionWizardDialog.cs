@@ -219,11 +219,11 @@ namespace HizliIndirici
             _step2Hint.ForeColor = UiTheme.Muted;
             if (IsSelectedBrowserGecko())
             {
-                _s1Title.Text = "1. Taray\u0131c\u0131da about:debugging sayfas\u0131n\u0131 a\u00e7";
-                _step1Hint.Text = "Butona bas\u0131nca about:debugging#/runtime/this-firefox panoya kopyalan\u0131r: adres \u00e7ubu\u011funa Ctrl+V \u2192 Enter yap.";
-                _s2Title.Text = "2. 'Ge\u00e7ici Eklenti Y\u00fckle' ile manifest.json dosyas\u0131n\u0131 se\u00e7";
-                _btnShowFolder.Text = "Firefox manifest.json G\u00f6ster";
-                _step2Hint.Text = "Sayfada 'Ge\u00e7ici Eklenti Y\u00fckle...' butonuna bas ve a\u00e7\u0131lan 'extension-firefox\\manifest.json' dosyas\u0131n\u0131 se\u00e7 (Ctrl+V ile yolu yap\u0131\u015ft\u0131rabilirsin).";
+                _s1Title.Text = "1. Tek t\u0131kla kal\u0131c\u0131 Firefox eklentisini a\u00e7";
+                _step1Hint.Text = "Butona bas\u0131nca se\u00e7ili taray\u0131c\u0131da Mozilla imzal\u0131 eklenti kurulum penceresi a\u00e7\u0131l\u0131r \u2014 'Ekle'ye basman yeterli.";
+                _s2Title.Text = "2. Veya 'HizliIndirici-firefox.xpi' dosyas\u0131n\u0131 S\u00dcR\u00dcKLE-BIRAK";
+                _btnShowFolder.Text = "İmzalı .xpi Dosyasını Göster";
+                _step2Hint.Text = "Otomatik a\u00e7\u0131lmazsa a\u00e7\u0131lan 'HizliIndirici-firefox.xpi' dosyas\u0131n\u0131 taray\u0131c\u0131 penceresine s\u00fcr\u00fckle-b\u0131rak.";
             }
             else
             {
@@ -284,6 +284,16 @@ namespace HizliIndirici
             string url = (bi != null && !string.IsNullOrEmpty(bi.ExtensionsUrl)) ? bi.ExtensionsUrl : "chrome://extensions";
             SetClipboardTextSafe(url);
 
+            if (gecko && bi != null && !string.IsNullOrEmpty(bi.ExePath) && File.Exists(AppConfig.FirefoxXpiPath))
+            {
+                bool openedXpi = InstallerAndUpdater.LaunchBrowserWithTarget(bi, AppConfig.FirefoxXpiPath);
+                _step1Hint.ForeColor = UiTheme.Accent;
+                _step1Hint.Text = openedXpi
+                    ? string.Format("\u2713 {0} i\u00e7inde imzal\u0131 eklenti a\u00e7\u0131ld\u0131 \u2014 'Ekle'ye basman yeterli!", bi.Name)
+                    : "\u2713 Kopyaland\u0131: about:addons (a\u015fa\u011f\u0131dan .xpi dosyas\u0131n\u0131 taray\u0131c\u0131ya s\u00fcr\u00fckle-b\u0131rak)";
+                return;
+            }
+
             bool launched = bi != null && !string.IsNullOrEmpty(bi.ExePath) && InstallerAndUpdater.LaunchBrowser(bi);
             _step1Hint.ForeColor = UiTheme.Accent;
             string actionTail = gecko ? "Ctrl+V \u2192 Enter yap" : "Ctrl+V \u2192 Enter yap, Geli\u015ftirici modu'nu a\u00e7";
@@ -296,13 +306,15 @@ namespace HizliIndirici
         {
             if (IsSelectedBrowserGecko())
             {
-                string manifestPath = Path.Combine(AppConfig.ExtensionFirefoxDir, "manifest.json");
-                SetClipboardTextSafe(manifestPath);
+                string xpiPath = File.Exists(AppConfig.FirefoxXpiPath)
+                    ? AppConfig.FirefoxXpiPath
+                    : Path.Combine(AppConfig.ExtensionFirefoxDir, "manifest.json");
+                SetClipboardTextSafe(xpiPath);
                 bool opened = InstallerAndUpdater.OpenFirefoxExtensionFolderSelected();
                 _step2Hint.ForeColor = UiTheme.Accent;
                 _step2Hint.Text = opened
-                    ? "\u2713 Firefox manifest.json a\u00e7\u0131ld\u0131 ve yolu kopyaland\u0131 \u2014 'Ge\u00e7ici Eklenti Y\u00fckle' \u2192 Ctrl+V \u2192 Enter."
-                    : "Klas\u00f6r a\u00e7\u0131lamad\u0131. Yol kopyaland\u0131: " + manifestPath;
+                    ? "\u2713 İmzalı 'HizliIndirici-firefox.xpi' açıldı — dosyayı tarayıcı penceresine sürükle-bırak."
+                    : "Klas\u00f6r a\u00e7\u0131lamad\u0131. Yol kopyaland\u0131: " + xpiPath;
                 return;
             }
             SetClipboardTextSafe(AppConfig.ExtensionDir);
