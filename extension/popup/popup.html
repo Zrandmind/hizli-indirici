@@ -119,6 +119,25 @@
         </div>
       </div>
 
+      <div class="clip-bar" title="İsteğe bağlı: sadece belirli dakika/saniye aralığını MP3 veya MP4 olarak indir (boş bırakırsan tamamı iner)">
+        <span class="clip-label">Kesit</span>
+        <input type="text" id="clipStartInput" class="clip-input" placeholder="00:00" inputmode="numeric" maxlength="10" aria-label="Başlangıç zamanı" />
+        <span class="clip-sep">–</span>
+        <input type="text" id="clipEndInput" class="clip-input" placeholder="01:30" inputmode="numeric" maxlength="10" aria-label="Bitiş zamanı" />
+        <button type="button" id="clipNowBtn" class="clip-now-btn" title="Videonun şu anki saniyesini başlangıca yaz">Şu An</button>
+      </div>
+
+      <label id="playlistBar" class="discord-bar playlist-bar hidden" title="İşaretlenirse oynatma listesindeki tüm videolar (en fazla 25) seçtiğin formatta toplu indirilir">
+        <span class="dc-copy">
+          <span class="dc-label">Tüm oynatma listesini indir</span>
+          <span class="dc-badge pl-badge">Toplu</span>
+        </span>
+        <span class="toggle-switch dc-toggle">
+          <input type="checkbox" id="playlistMode" />
+          <span class="toggle-track"></span>
+        </span>
+      </label>
+
       <label class="discord-bar" title="İşaretlenirse indirilen video veya GIF Discord 10 MB limitine sığdırılır (2K/4K hariç)">
         <span class="dc-copy">
           <span class="dc-label">Discord için küçült</span>

@@ -18,6 +18,11 @@ const saveModeEl = document.getElementById("saveMode");
 const audioBitrateEl = document.getElementById("audioBitrate");
 const showFloatingEl = document.getElementById("showFloatingButton");
 const discordLimitEl = document.getElementById("discordLimit");
+const clipStartInputEl = document.getElementById("clipStartInput");
+const clipEndInputEl = document.getElementById("clipEndInput");
+const clipNowBtnEl = document.getElementById("clipNowBtn");
+const playlistBarEl = document.getElementById("playlistBar");
+const playlistModeEl = document.getElementById("playlistMode");
 const versionInfoEl = document.getElementById("versionInfo");
 const updateBtn = document.getElementById("updateBtn");
 const formatButtons = Array.from(document.querySelectorAll(".fmt-btn"));
@@ -64,6 +69,42 @@ function isHost(host, domain) {
   return host === domain || host.endsWith("." + domain);
 }
 
+function isYouTubePlaylistUrl(url) {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    if (!isHost(host, "youtube.com")) return false;
+    const listId = (parsed.searchParams.get("list") || "").trim();
+    return Boolean(listId);
+  } catch {
+    return false;
+  }
+}
+
+function parseTimeToSeconds(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  if (/^\d+(?:\.\d+)?$/.test(s)) {
+    const v = Number(s);
+    return Number.isFinite(v) && v >= 0 ? v : null;
+  }
+  const parts = s.split(":").map((p) => p.trim());
+  if (parts.length < 2 || parts.length > 3 || parts.some((p) => !/^\d+(?:\.\d+)?$/.test(p))) return null;
+  let total = 0;
+  for (const p of parts) total = total * 60 + Number(p);
+  return Number.isFinite(total) && total >= 0 ? total : null;
+}
+
+function formatSecondsToClock(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`;
+}
+
 function detectSite(url) {
   if (!url) return null;
   try {
@@ -72,7 +113,7 @@ function detectSite(url) {
     const host = parsed.hostname.toLowerCase();
     const path = (parsed.pathname || "/").toLowerCase();
     if (isHost(host, "youtube.com")) {
-      if (path === "/watch" || path.startsWith("/shorts/") || path.startsWith("/live/")) return "YouTube";
+      if (path === "/watch" || path.startsWith("/shorts/") || path.startsWith("/live/") || (path === "/playlist" && parsed.searchParams.has("list"))) return "YouTube";
       return null;
     }
     if (isHost(host, "youtu.be")) return path.length > 1 ? "YouTube" : null;
@@ -98,6 +139,12 @@ function detectSite(url) {
     }
     if (isHost(host, "blerp.com")) {
       return "Blerp";
+    }
+    if (isHost(host, "reddit.com") || isHost(host, "redd.it") || isHost(host, "v.redd.it")) {
+      return "Reddit";
+    }
+    if (isHost(host, "soundcloud.com")) {
+      return "SoundCloud";
     }
     if (isHost(host, "watchseries.bar")) {
       return "Video";
@@ -648,11 +695,23 @@ async function initActiveTab() {
       setButtonsEnabled(canStartDownload());
     }
     updateUhdRow(ctx?.qualities);
+    const hasPlaylist = isYouTubePlaylistUrl(activeTab?.url);
+    if (playlistBarEl) playlistBarEl.classList.toggle("hidden", !hasPlaylist);
+    if (playlistModeEl) {
+      try {
+        const u = new URL(activeTab.url);
+        playlistModeEl.checked = hasPlaylist && u.pathname.toLowerCase() === "/playlist";
+      } catch {
+        playlistModeEl.checked = false;
+      }
+    }
   } else {
     siteChip.dataset.site = "none";
     siteChipText.textContent = "Video Yok";
-    tabTitleEl.textContent = "Bir YouTube, X, Instagram, TikTok veya Blerp sayfası açın.";
+    tabTitleEl.textContent = "YouTube, X, Instagram, TikTok, Reddit, SoundCloud veya Blerp açın.";
     updateUhdRow(null);
+    if (playlistBarEl) playlistBarEl.classList.add("hidden");
+    if (playlistModeEl) playlistModeEl.checked = false;
     setButtonsEnabled(false);
   }
 }
@@ -685,21 +744,45 @@ async function runPopupDownload(
   );
   try {
     const ctx = await resolveActiveVideoContext();
-    const clipStart =
-      gifMode === "now" || (format === "gif" && !gifMode)
-        ? Number(ctx?.currentTime || 0)
-        : gifMode === "start" || gifMode === "full"
-          ? 0
-          : null;
+    const usePlaylist = Boolean(playlistModeEl && !playlistBarEl?.classList.contains("hidden") && playlistModeEl.checked);
+    const manualStart = parseTimeToSeconds(clipStartInputEl?.value);
+    const manualEnd = parseTimeToSeconds(clipEndInputEl?.value);
+    if (!usePlaylist && manualStart !== null && manualEnd !== null && manualEnd <= manualStart) {
+      showFeedback("Bitiş zamanı başlangıçtan büyük olmalı.", true);
+      return;
+    }
+    let clipStart = null;
+    let clipEnd = null;
+    let effDuration = null;
+    if (!usePlaylist) {
+      if (format === "gif" && (gifMode || (manualStart === null && manualEnd === null))) {
+        clipStart =
+          gifMode === "now" || !gifMode
+            ? Number(ctx?.currentTime || 0)
+            : gifMode === "start" || gifMode === "full"
+              ? 0
+              : null;
+        effDuration = clipDuration || 15;
+      } else if (manualStart !== null || manualEnd !== null) {
+        clipStart = manualStart ?? 0;
+        clipEnd = manualEnd;
+        if (format === "gif" && clipEnd !== null) {
+          effDuration = Math.min(20, Math.max(1, clipEnd - clipStart));
+          clipEnd = null;
+        }
+      }
+    }
     const res = await chrome.runtime.sendMessage({
       action: "startDownload",
-      url: ctx?.url || activeTab.url,
+      url: usePlaylist ? activeTab.url : (ctx?.url || activeTab.url),
       format,
       fps,
       audioBitrate,
       discordLimit: useDiscord,
       clipStart,
-      clipDuration: format === "gif" ? clipDuration || 15 : null,
+      clipDuration: effDuration,
+      clipEnd,
+      playlistMode: usePlaylist,
       imageUrl: ctx?.imageUrl || null,
       title: ctx?.title || activeTab.title || "",
       tabId: activeTab.id,
@@ -709,6 +792,8 @@ async function runPopupDownload(
       showFeedback(res?.error || "İndirme başlatılamadı.", true);
     } else if (res.status === "cancelled") {
       showFeedback("İptal edildi.");
+    } else if (res.playlist) {
+      showFeedback(`Oynatma listesi kuyruğa alındı (${res.count || 0} video).`);
     } else {
       showFeedback(`Başlatıldı: ${label}`);
     }
@@ -723,6 +808,13 @@ async function runPopupDownload(
 
 for (const btn of formatButtons) {
   btn.addEventListener("click", () => runPopupDownload(btn.dataset.format));
+}
+
+if (clipNowBtnEl) {
+  clipNowBtnEl.addEventListener("click", async () => {
+    const ctx = await resolveActiveVideoContext();
+    if (clipStartInputEl) clipStartInputEl.value = formatSecondsToClock(ctx?.currentTime || 0);
+  });
 }
 
 for (const pill of subPills) {

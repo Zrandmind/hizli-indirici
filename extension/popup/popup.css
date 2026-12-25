@@ -401,6 +401,66 @@ h2 {
   color: var(--cta-fg);
 }
 
+.clip-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.clip-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-right: auto;
+}
+
+.clip-input {
+  width: 56px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  outline: none;
+}
+
+.clip-input:focus {
+  border-color: var(--accent);
+}
+
+.clip-sep {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.clip-now-btn {
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--elev);
+  color: var(--text-soft);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.clip-now-btn:hover {
+  border-color: var(--border-hover);
+  color: var(--text);
+}
+
+.pl-badge {
+  background: rgba(14, 165, 233, 0.16);
+  color: #7dd3fc;
+}
+
 .discord-bar {
   display: flex;
   align-items: center;

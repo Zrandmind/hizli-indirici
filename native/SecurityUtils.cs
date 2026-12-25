@@ -26,7 +26,7 @@ namespace HizliIndirici
 
         private static readonly string[] SupportedDomains =
         {
-            "youtube.com", "youtu.be", "x.com", "twitter.com", "instagram.com", "tiktok.com", "blerp.com", "watchseries.bar"
+            "youtube.com", "youtu.be", "x.com", "twitter.com", "instagram.com", "tiktok.com", "blerp.com", "reddit.com", "redd.it", "v.redd.it", "soundcloud.com", "watchseries.bar"
         };
 
         private static readonly Dictionary<string, string[]> PlatformCookieDomains = new Dictionary<string, string[]>
@@ -36,6 +36,8 @@ namespace HizliIndirici
             { "Instagram", new[] { "instagram.com" } },
             { "TikTok", new[] { "tiktok.com" } },
             { "Blerp", new[] { "blerp.com" } },
+            { "Reddit", new[] { "reddit.com" } },
+            { "SoundCloud", new[] { "soundcloud.com" } },
             { "Web", new[] { "watchseries.bar" } }
         };
 
@@ -46,7 +48,7 @@ namespace HizliIndirici
             "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
         };
 
-        private static readonly Regex SiteSuffixRx = new Regex(@"\s*[-|\u2022]\s*(YouTube|Instagram|TikTok|X|Blerp)\s*$", RegexOptions.IgnoreCase);
+        private static readonly Regex SiteSuffixRx = new Regex(@"\s*[-|\u2022]\s*(YouTube|Instagram|TikTok|X|Blerp|Reddit|SoundCloud)\s*$", RegexOptions.IgnoreCase);
         private static readonly Regex NotifPrefixRx = new Regex(@"^\(\d+\)\s*");
         private static readonly Regex XSlashSuffixRx = new Regex(@"\s+/\s+X\s*$");
         private static readonly Regex InvalidFsCharsRx = new Regex(@"[<>:""/\\|?*\x00-\x1f\u200e\u200f\u202a-\u202e\u2066-\u2069]+");
@@ -276,6 +278,8 @@ namespace HizliIndirici
             if (IsHostMatch(host, "instagram.com")) return "Instagram";
             if (IsHostMatch(host, "tiktok.com")) return "TikTok";
             if (IsHostMatch(host, "blerp.com")) return "Blerp";
+            if (IsHostMatch(host, "reddit.com") || IsHostMatch(host, "redd.it") || IsHostMatch(host, "v.redd.it")) return "Reddit";
+            if (IsHostMatch(host, "soundcloud.com")) return "SoundCloud";
             if (IsHostMatch(host, "watchseries.bar")) return "Web";
             return "Di\u011fer";
         }
@@ -322,10 +326,13 @@ namespace HizliIndirici
             return ValidAudioBitrates.Contains(s) ? s : "320";
         }
 
-        public static void NormalizeClipRange(object rawStart, object rawDuration, out double? start, out double? duration)
+        public static void NormalizeClipRange(object rawStart, object rawDuration, string format, out double? start, out double? duration)
         {
             start = null;
             duration = null;
+            double maxDur = string.Equals(format, "gif", StringComparison.OrdinalIgnoreCase)
+                ? AppConfig.MaxGifDurationSeconds
+                : 14400.0;
             double sv;
             if (rawStart != null && double.TryParse(Convert.ToString(rawStart, CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out sv))
             {
@@ -334,7 +341,7 @@ namespace HizliIndirici
             double dv;
             if (rawDuration != null && double.TryParse(Convert.ToString(rawDuration, CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out dv))
             {
-                if (!double.IsNaN(dv) && !double.IsInfinity(dv) && dv >= 1.0 && dv <= AppConfig.MaxGifDurationSeconds) duration = Math.Round(dv, 2);
+                if (!double.IsNaN(dv) && !double.IsInfinity(dv) && dv >= 1.0 && dv <= maxDur) duration = Math.Round(dv, 2);
             }
         }
 

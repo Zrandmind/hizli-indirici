@@ -92,7 +92,11 @@
           ? "tiktok"
           : isHost(HOST, "blerp.com")
             ? "blerp"
-            : "other";
+            : isHost(HOST, "reddit.com") || isHost(HOST, "redd.it") || isHost(HOST, "v.redd.it")
+              ? "reddit"
+              : isHost(HOST, "soundcloud.com")
+                ? "soundcloud"
+                : "other";
 
   if (SITE === "other") return;
 
@@ -111,6 +115,10 @@
   let menuEl = null;
   let menuJobBoxEl = null;
   let discordCheckEl = null;
+  let menuClipStartEl = null;
+  let menuClipEndEl = null;
+  let menuPlaylistRowEl = null;
+  let menuPlaylistCheckEl = null;
   let floatingEl = null;
   let floatingEntry = null;
   let toastContainer = null;
@@ -147,8 +155,20 @@
           const id = u.searchParams.get("v");
           return id ? `yt:${id}` : "";
         }
+        if (p === "/playlist") {
+          const listId = u.searchParams.get("list");
+          return listId ? `ytpl:${listId}` : "";
+        }
         const m = p.match(/^\/(?:shorts|live|embed)\/([^/?#]+)/);
         if (m) return `yt:${m[1]}`;
+      }
+      if (isHost(h, "reddit.com") || isHost(h, "redd.it") || isHost(h, "v.redd.it")) {
+        const m = p.match(/\/comments\/([a-z0-9]+)/i);
+        if (m) return `rd:${m[1].toLowerCase()}`;
+        return `rd:${p.replace(/\/+$/, "")}`;
+      }
+      if (isHost(h, "soundcloud.com")) {
+        return `sc:${p.replace(/\/+$/, "").toLowerCase()}`;
       }
       if (isHost(h, "x.com") || isHost(h, "twitter.com")) {
         const m = p.match(/\/status\/(\d+)/);
@@ -820,6 +840,31 @@
       }
       .submenu-item:hover { background: var(--m-hover); }
       .menu-divider { height: 1px; margin: 4px 5px; background: var(--m-div); }
+      .menu-clip-row {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 9px 6px;
+        font-size: 11px;
+        color: var(--m-muted);
+      }
+      .menu-clip-row input {
+        width: 48px;
+        padding: 2px 5px;
+        border-radius: 5px;
+        border: 1px solid var(--m-border);
+        background: var(--m-sub-bg);
+        color: var(--m-fg);
+        font-size: 11px;
+        text-align: center;
+        outline: none;
+      }
+      .menu-clip-row input:focus {
+        border-color: #38bdf8;
+      }
+      .menu-clip-row span:first-child {
+        margin-right: auto;
+      }
       .menu-switch-row {
         display: flex;
         align-items: center;
@@ -1097,10 +1142,14 @@
         e.stopPropagation();
         const ctx = activeMenuContext || getPageVideoContext(false);
         const clipStart = f.id === "gif" ? getActiveVideoCurrentTime(ctx.videoEl) : null;
+        const extra = menuEl?.__readMenuExtraOpts ? menuEl.__readMenuExtraOpts(f.id, clipStart, f.id === "gif" ? 15 : null) : { clipStart, clipDuration: f.id === "gif" ? 15 : null, clipEnd: null, playlistMode: false };
+        if (extra.invalid) return;
         closeMenu();
-        await triggerDownload(ctx.url, f.id, ctx.title, {
-          clipStart,
-          clipDuration: f.id === "gif" ? 15 : null,
+        await triggerDownload(extra.playlistMode ? location.href : ctx.url, f.id, ctx.title, {
+          clipStart: extra.clipStart,
+          clipDuration: extra.clipDuration,
+          clipEnd: extra.clipEnd,
+          playlistMode: extra.playlistMode,
           imageUrl: ctx.imageUrl ?? null,
         });
       });
@@ -1130,12 +1179,16 @@
                 : ch.gifMode === "start" || ch.gifMode === "full"
                   ? 0
                   : null;
+            const extra = menuEl?.__readMenuExtraOpts ? menuEl.__readMenuExtraOpts(f.id, clipStart, ch.clipDuration ?? null) : { clipStart, clipDuration: ch.clipDuration ?? null, clipEnd: null, playlistMode: false };
+            if (extra.invalid) return;
             closeMenu();
-            await triggerDownload(ctx.url, f.id, ctx.title, {
+            await triggerDownload(extra.playlistMode ? location.href : ctx.url, f.id, ctx.title, {
               fps: ch.fps ?? null,
               audioBitrate: ch.audioBitrate ?? null,
-              clipStart,
-              clipDuration: ch.clipDuration ?? null,
+              clipStart: extra.clipStart,
+              clipDuration: extra.clipDuration,
+              clipEnd: extra.clipEnd,
+              playlistMode: extra.playlistMode,
               imageUrl: ctx.imageUrl ?? null,
             });
           });
@@ -1147,9 +1200,86 @@
       menuEl.appendChild(group);
     }
 
+    function parseMenuTime(raw) {
+      const s = String(raw || "").trim();
+      if (!s) return null;
+      if (/^\d+(?:\.\d+)?$/.test(s)) {
+        const v = Number(s);
+        return Number.isFinite(v) && v >= 0 ? v : null;
+      }
+      const parts = s.split(":").map((p) => p.trim());
+      if (parts.length < 2 || parts.length > 3 || parts.some((p) => !/^\d+(?:\.\d+)?$/.test(p))) return null;
+      let total = 0;
+      for (const p of parts) total = total * 60 + Number(p);
+      return Number.isFinite(total) && total >= 0 ? total : null;
+    }
+
+    function readMenuExtraOpts(fmtId, fallbackClipStart, fallbackClipDur) {
+      const playlistMode = Boolean(menuPlaylistRowEl && menuPlaylistRowEl.style.display !== "none" && menuPlaylistCheckEl?.checked);
+      if (playlistMode) {
+        return { clipStart: null, clipDuration: null, clipEnd: null, playlistMode: true };
+      }
+      const ms = parseMenuTime(menuClipStartEl?.value);
+      const me = parseMenuTime(menuClipEndEl?.value);
+      if (ms !== null && me !== null && me <= ms) {
+        showToast("Bitiş zamanı başlangıçtan büyük olmalı.", "warn");
+        return { invalid: true };
+      }
+      if (ms !== null || me !== null) {
+        const st = ms ?? 0;
+        if (fmtId === "gif" && me !== null) {
+          return { clipStart: st, clipDuration: Math.min(20, Math.max(1, me - st)), clipEnd: null, playlistMode: false };
+        }
+        return { clipStart: st, clipDuration: null, clipEnd: me, playlistMode: false };
+      }
+      return { clipStart: fallbackClipStart, clipDuration: fallbackClipDur, clipEnd: null, playlistMode: false };
+    }
+
     const divider = document.createElement("div");
     divider.className = "menu-divider";
     menuEl.appendChild(divider);
+
+    const clipRow = document.createElement("div");
+    clipRow.className = "menu-clip-row";
+    clipRow.addEventListener("click", (e) => e.stopPropagation());
+    const clipLbl = document.createElement("span");
+    clipLbl.textContent = "Kesit";
+    menuClipStartEl = document.createElement("input");
+    menuClipStartEl.type = "text";
+    menuClipStartEl.placeholder = "00:00";
+    menuClipStartEl.maxLength = 10;
+    const clipSep = document.createElement("span");
+    clipSep.textContent = "–";
+    menuClipEndEl = document.createElement("input");
+    menuClipEndEl.type = "text";
+    menuClipEndEl.placeholder = "01:30";
+    menuClipEndEl.maxLength = 10;
+    clipRow.appendChild(clipLbl);
+    clipRow.appendChild(menuClipStartEl);
+    clipRow.appendChild(clipSep);
+    clipRow.appendChild(menuClipEndEl);
+    menuEl.appendChild(clipRow);
+
+    menuPlaylistRowEl = document.createElement("label");
+    menuPlaylistRowEl.className = "menu-switch-row";
+    menuPlaylistRowEl.style.display = "none";
+    menuPlaylistRowEl.title = "İşaretlenirse oynatma listesindeki tüm videolar (en fazla 25) toplu indirilir";
+    const plText = document.createElement("span");
+    plText.textContent = "Tüm listeyi indir (Toplu)";
+    const plSwWrap = document.createElement("span");
+    plSwWrap.className = "switch-wrap";
+    menuPlaylistCheckEl = document.createElement("input");
+    menuPlaylistCheckEl.type = "checkbox";
+    const plSlider = document.createElement("span");
+    plSlider.className = "switch-slider";
+    plSwWrap.appendChild(menuPlaylistCheckEl);
+    plSwWrap.appendChild(plSlider);
+    menuPlaylistRowEl.addEventListener("click", (e) => e.stopPropagation());
+    menuPlaylistRowEl.appendChild(plText);
+    menuPlaylistRowEl.appendChild(plSwWrap);
+    menuEl.appendChild(menuPlaylistRowEl);
+
+    menuEl.__readMenuExtraOpts = readMenuExtraOpts;
 
     const dcLabel = document.createElement("label");
     dcLabel.className = "menu-switch-row";
@@ -1251,6 +1381,13 @@
     const el2k = menuEl.querySelector('[data-dynamic-fmt="1440p"]');
     if (el4k) el4k.style.display = q.has4k ? "" : "none";
     if (el2k) el2k.style.display = q.has2k ? "" : "none";
+    if (menuPlaylistRowEl) {
+      const hasList = SITE === "youtube" && Boolean(new URLSearchParams(location.search).get("list"));
+      menuPlaylistRowEl.style.display = hasList ? "flex" : "none";
+      if (menuPlaylistCheckEl) {
+        menuPlaylistCheckEl.checked = hasList && location.pathname === "/playlist";
+      }
+    }
     menuEl.classList.add("open");
     positionMenu();
   }
@@ -1286,6 +1423,8 @@
         discordLimit: isUhd ? false : discordLimit,
         clipStart: opts.clipStart ?? null,
         clipDuration: opts.clipDuration ?? null,
+        clipEnd: opts.clipEnd ?? null,
+        playlistMode: Boolean(opts.playlistMode),
         imageUrl: opts.imageUrl ?? null,
         title: title || document.title,
         quietToast: true,
@@ -1516,11 +1655,13 @@
 
   function isVideoPageForFloatingFallback() {
     const p = location.pathname || "/";
-    if (SITE === "youtube") return p === "/watch" || p.startsWith("/shorts/") || p.startsWith("/live/");
+    if (SITE === "youtube") return p === "/watch" || p.startsWith("/shorts/") || p.startsWith("/live/") || (p === "/playlist" && Boolean(new URLSearchParams(location.search).get("list")));
     if (SITE === "x") return /\/status\/\d+/.test(p) && Boolean(document.querySelector("video"));
     if (SITE === "instagram") return /\/(reel|reels|p)\/[^/?#]+/.test(p) && Boolean(document.querySelector("video"));
     if (SITE === "tiktok") return Boolean(document.querySelector("video"));
     if (SITE === "blerp") return /^\/soundbites\/[^/?#]+/i.test(p);
+    if (SITE === "reddit") return /\/comments\/[a-z0-9]+/i.test(p) || Boolean(document.querySelector("shreddit-player, video"));
+    if (SITE === "soundcloud") return p.split("/").filter(Boolean).length >= 2;
     return false;
   }
 

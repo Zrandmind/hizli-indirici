@@ -121,6 +121,7 @@ namespace HizliIndirici
                     args.Add("1");
                 }
 
+                bool usedMediaSection = false;
                 if (isGif && job.Platform == "YouTube" && job.ClipStart.HasValue && job.ClipStart.Value >= 3.0)
                 {
                     double dur = Math.Min(job.ClipDuration ?? AppConfig.MaxGifDurationSeconds, AppConfig.MaxGifDurationSeconds);
@@ -130,6 +131,17 @@ namespace HizliIndirici
                     args.Add(string.Format(CultureInfo.InvariantCulture, "*{0:0.0}-{1:0.0}", gifSectionOffset, secEnd));
                     args.Add("--force-keyframes-at-cuts");
                     usedGifSection = true;
+                }
+                else if (!isGif && (job.ClipStart.HasValue || job.ClipDuration.HasValue))
+                {
+                    double secStart = Math.Max(0.0, job.ClipStart ?? 0.0);
+                    string sectionSpec = job.ClipDuration.HasValue
+                        ? string.Format(CultureInfo.InvariantCulture, "*{0:0.00}-{1:0.00}", secStart, secStart + job.ClipDuration.Value)
+                        : string.Format(CultureInfo.InvariantCulture, "*{0:0.00}-inf", secStart);
+                    args.Add("--download-sections");
+                    args.Add(sectionSpec);
+                    args.Add("--force-keyframes-at-cuts");
+                    usedMediaSection = true;
                 }
 
                 string ffmpeg = FfmpegPath;
@@ -141,7 +153,7 @@ namespace HizliIndirici
 
                 if (job.Platform == "YouTube")
                 {
-                    if (!usedGifSection)
+                    if (!usedGifSection && !usedMediaSection)
                     {
                         args.Add("--http-chunk-size");
                         args.Add("10M");

@@ -456,7 +456,7 @@ namespace HizliIndirici
                 }
                 else
                 {
-                    SendJson(stream, req, 400, "Bad Request", ErrorObj("Desteklenmeyen ba\u011flant\u0131 (YouTube, X, Instagram, TikTok veya Blerp olmal\u0131)."), clientWantsClose);
+                    SendJson(stream, req, 400, "Bad Request", ErrorObj("Desteklenmeyen ba\u011flant\u0131 (YouTube, X, Instagram, TikTok, Reddit, SoundCloud veya Blerp olmal\u0131)."), clientWantsClose);
                     return !clientWantsClose;
                 }
             }
@@ -467,18 +467,34 @@ namespace HizliIndirici
             string fmt = JsonUtil.GetString(body, "format", "720p").Trim().ToLowerInvariant();
             string title = JsonUtil.GetString(body, "title", "").Trim();
             string saveMode = JsonUtil.GetString(body, "save_mode", "ask_now").Trim();
-            object rawBitrate, rawFps, rawStart, rawDur;
+            object rawBitrate, rawFps, rawStart, rawDur, rawEnd;
             body.TryGetValue("audio_bitrate", out rawBitrate);
             body.TryGetValue("fps", out rawFps);
             body.TryGetValue("clip_start", out rawStart);
             body.TryGetValue("clip_duration", out rawDur);
+            body.TryGetValue("clip_end", out rawEnd);
 
             string bitrate = SecurityUtils.NormalizeAudioBitrate(rawBitrate);
             int? fps = SecurityUtils.NormalizeFps(rawFps, fmt);
             bool discordLimit = JsonUtil.GetBool(body, "discord_limit", false);
             if (fmt == "2160p" || fmt == "1440p") discordLimit = false;
+            bool playlistMode = JsonUtil.GetBool(body, "playlist_mode", false);
             double? clipStart, clipDuration;
-            SecurityUtils.NormalizeClipRange(rawStart, rawDur, out clipStart, out clipDuration);
+            SecurityUtils.NormalizeClipRange(rawStart, rawDur, fmt, out clipStart, out clipDuration);
+            if (!clipDuration.HasValue && rawEnd != null)
+            {
+                double ev;
+                if (double.TryParse(Convert.ToString(rawEnd, CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out ev) && !double.IsNaN(ev) && !double.IsInfinity(ev))
+                {
+                    double st = clipStart ?? 0.0;
+                    if (ev > st)
+                    {
+                        double? ignoredStart;
+                        SecurityUtils.NormalizeClipRange(st, ev - st, fmt, out ignoredStart, out clipDuration);
+                        if (!clipStart.HasValue) clipStart = st;
+                    }
+                }
+            }
 
             if (!SecurityUtils.ValidFormats.Contains(fmt))
             {
@@ -493,8 +509,61 @@ namespace HizliIndirici
 
             string platform = platformOverride ?? SecurityUtils.DetectPlatform(url);
             string ext = fmt == "mp3" ? ".mp3" : (fmt == "gif" ? ".gif" : ".mp4");
-            string safeTitle = SecurityUtils.SanitizeFilename(title, platform.ToLowerInvariant() + (platform == "Blerp" ? "_ses" : "_video"));
+            string safeTitle = SecurityUtils.SanitizeFilename(title, platform.ToLowerInvariant() + (platform == "Blerp" || platform == "SoundCloud" ? "_ses" : "_video"));
             string suggestedName = safeTitle + ext;
+
+            if (playlistMode && platform == "YouTube")
+            {
+                string plTitle, plErr;
+                List<Dictionary<string, string>> entries = _manager.ResolvePlaylistEntries(url, 25, out plTitle, out plErr);
+                if (entries.Count == 0)
+                {
+                    SendJson(stream, req, 400, "Bad Request", ErrorObj(plErr ?? "Oynatma listesi okunamad\u0131."), clientWantsClose);
+                    return !clientWantsClose;
+                }
+                string plSaveMode = saveMode == "ask_browser" ? "ask_browser" : "direct_downloads";
+                string plFolder = null;
+                if (plSaveMode != "ask_browser")
+                {
+                    Dictionary<string, object> cfg = ConfigStore.Load();
+                    string baseDir = JsonUtil.GetString(cfg, "last_save_dir", AppConfig.DefaultDownloadsDir);
+                    if (!Directory.Exists(baseDir)) baseDir = AppConfig.DefaultDownloadsDir;
+                    string safePlDir = SecurityUtils.SanitizeFilename(plTitle, "playlist");
+                    plFolder = Path.Combine(baseDir, safePlDir);
+                    try { Directory.CreateDirectory(plFolder); } catch { plFolder = baseDir; }
+                }
+                List<Dictionary<string, object>> startedJobs = new List<Dictionary<string, object>>();
+                foreach (Dictionary<string, string> entry in entries)
+                {
+                    string itemUrl = entry["url"];
+                    string itemTitle = SecurityUtils.SanitizeFilename(entry["title"], "video");
+                    string itemOut = plFolder != null ? Path.Combine(plFolder, itemTitle + ext) : null;
+                    try
+                    {
+                        Dictionary<string, object> snap = _manager.StartJob(itemUrl, fmt, itemTitle, plSaveMode, itemOut, bitrate, fps, discordLimit, null, null, null, validReferer, validOriginHdr, validUa, null, null, null);
+                        startedJobs.Add(snap);
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        break;
+                    }
+                }
+                if (startedJobs.Count == 0)
+                {
+                    SendJson(stream, req, 429, "Too Many Requests", ErrorObj("\u0130ndirme kuyru\u011fu dolu."), clientWantsClose);
+                    return !clientWantsClose;
+                }
+                Dictionary<string, object> plRes = new Dictionary<string, object>();
+                plRes["ok"] = true;
+                plRes["status"] = "started";
+                plRes["playlist"] = true;
+                plRes["playlist_title"] = plTitle;
+                plRes["count"] = startedJobs.Count;
+                plRes["job"] = startedJobs[0];
+                plRes["jobs"] = startedJobs;
+                SendJson(stream, req, 200, "OK", plRes, clientWantsClose);
+                return !clientWantsClose;
+            }
 
             string outputPath = null;
             if (saveMode == "ask_now")

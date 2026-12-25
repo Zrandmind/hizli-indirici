@@ -19,6 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NATIVE_DIR = os.path.join(ROOT, "native")
 EXT_DIR = os.path.join(ROOT, "extension")
 OUT_EXE = os.path.join(ROOT, "HizliIndirici.exe")
+OUT_XPI = os.path.join(ROOT, "HizliIndirici-firefox.xpi")
 CSC_PATH = r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 
 EXT_FILES = [
@@ -180,6 +181,8 @@ def main() -> int:
             )
         build_extension_zip(ext_zip)
         build_firefox_extension_zip(ext_ff_zip)
+        with open(ext_ff_zip, "rb") as src_xpi, open(OUT_XPI, "wb") as dst_xpi:
+            dst_xpi.write(src_xpi.read())
         build_ico_from_pngs(
             [
                 (16, os.path.join(EXT_DIR, "icons", "icon-16.png")),

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Hızlı İndirici — YouTube, X, Instagram, TikTok, Blerp",
-  "version": "2.4.12",
-  "description": "YouTube, X, Instagram, TikTok ve Blerp içeriklerini tek tıkla MP3, MP4 (4K/2K/1080p/720p/480p/360p) ve GIF olarak indirir.",
+  "name": "Hızlı İndirici — YouTube, X, Instagram, TikTok, Reddit, SoundCloud, Blerp",
+  "version": "2.5.0",
+  "description": "YouTube, X, Instagram, TikTok, Reddit, SoundCloud ve Blerp içeriklerini tek tıkla MP3, MP4 (4K/2K/1080p/720p/480p/360p) ve GIF olarak indirir.",
   "browser_specific_settings": {
     "gecko": {
       "id": "hizli-indirici@zrandmind.github.io",
@@ -45,6 +45,10 @@
     "*://*.instagram.com/*",
     "*://*.tiktok.com/*",
     "*://*.blerp.com/*",
+    "*://*.reddit.com/*",
+    "*://redd.it/*",
+    "*://v.redd.it/*",
+    "*://*.soundcloud.com/*",
     "*://*.watchseries.bar/*",
     "https://*/*",
     "http://*/*"
@@ -57,7 +61,9 @@
         "*://*.twitter.com/*",
         "*://*.instagram.com/*",
         "*://*.tiktok.com/*",
-        "*://*.blerp.com/*"
+        "*://*.blerp.com/*",
+        "*://*.reddit.com/*",
+        "*://*.soundcloud.com/*"
       ],
       "css": ["content.css"],
       "js": ["content.js"],

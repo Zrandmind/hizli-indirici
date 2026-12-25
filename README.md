@@ -1,6 +1,6 @@
-# Hızlı İndirici (`v2.4.12`)
+# Hızlı İndirici (`v2.5.0`)
 
-YouTube, X, Instagram, TikTok ve Blerp'ten video/ses indirmek için bir tarayıcı eklentisi. İçeriğin üstündeki butona basıyorsun, MP3, MP4 ya da GIF olarak iniyor.
+YouTube, X, Instagram, TikTok, Reddit, SoundCloud ve Blerp'ten video/ses indirmek için bir tarayıcı eklentisi. İçeriğin üstündeki butona basıyorsun, MP3, MP4 ya da GIF olarak iniyor.
 
 Chrome, Edge, Brave, Opera, Opera GX, Vivaldi, Helium, Arc, Yandex, Thorium ve Firefox tabanlı (Firefox, Zen, Floorp, LibreWolf, Waterfox) tarayıcılarda çalışır. Windows için, Python kurmana gerek yok.
 
@@ -8,6 +8,8 @@ Chrome, Edge, Brave, Opera, Opera GX, Vivaldi, Helium, Arc, Yandex, Thorium ve F
 - MP3 (128-320 kbps)
 - MP4 (360p'den 4K'ya, video destekliyorsa)
 - GIF (istediğin saniyeden kesebiliyorsun)
+- MP3 & MP4 Kesit İndirme (istediğin dakika/saniye aralığını `00:00 – 01:30` seçerek indir)
+- YouTube Playlist Toplu İndirme (oynatma listesi içindeyken ekstra tik ile toplu kuyruğa alma)
 - İstersen Discord için 10 MB altına sıkıştırıyor
 
 ---

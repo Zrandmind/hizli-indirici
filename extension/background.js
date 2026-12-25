@@ -28,6 +28,10 @@ const SUPPORTED_HOSTS = [
   "instagram.com",
   "tiktok.com",
   "blerp.com",
+  "reddit.com",
+  "redd.it",
+  "v.redd.it",
+  "soundcloud.com",
   "watchseries.bar",
 ];
 
@@ -261,6 +265,8 @@ const SUPPORTED_TAB_PATTERNS = [
   "*://*.instagram.com/*",
   "*://*.tiktok.com/*",
   "*://*.blerp.com/*",
+  "*://*.reddit.com/*",
+  "*://*.soundcloud.com/*",
 ];
 
 function buildBroadcastSignature(jobs) {
@@ -713,11 +719,13 @@ async function startDownload({
   discordLimit = null,
   clipStart = null,
   clipDuration = null,
+  clipEnd = null,
+  playlistMode = false,
   imageUrl = null,
   quietToast = false,
 }) {
   if (!isSupportedUrl(url)) {
-    const msg = "Bu sayfa desteklenmiyor (YouTube, X, Instagram, TikTok veya Blerp olmalı).";
+    const msg = "Bu sayfa desteklenmiyor (YouTube, X, Instagram, TikTok, Reddit, SoundCloud veya Blerp olmalı).";
     await sendTabToast(tabId, msg, "error");
     return { ok: false, error: msg };
   }
@@ -824,6 +832,8 @@ async function startDownload({
         discord_limit: useDiscord,
         clip_start: clipStart,
         clip_duration: clipDuration,
+        clip_end: clipEnd,
+        playlist_mode: Boolean(playlistMode),
       }),
     });
   } catch {
@@ -1116,6 +1126,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             discordLimit: typeof message.discordLimit === "boolean" ? message.discordLimit : null,
             clipStart: message.clipStart ?? null,
             clipDuration: message.clipDuration ?? null,
+            clipEnd: message.clipEnd ?? null,
+            playlistMode: Boolean(message.playlistMode),
             imageUrl: message.imageUrl || null,
             title: message.title || sender?.tab?.title || "",
             tabId: message.tabId || sender?.tab?.id,
