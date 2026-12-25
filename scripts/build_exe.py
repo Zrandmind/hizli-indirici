@@ -107,7 +107,7 @@ def verify_version_sync() -> str:
     ff_ver = ff_manifest["version"]
     if ff_ver != ext_ver:
         raise RuntimeError(f"Surum uyumsuzlugu! manifest.json={ext_ver}, manifest.firefox.json={ff_ver}.")
-    for shared_key in ("manifest_version", "permissions", "host_permissions", "content_scripts", "icons"):
+    for shared_key in ("manifest_version", "name", "description", "action", "permissions", "host_permissions", "content_scripts", "icons"):
         if ext_manifest.get(shared_key) != ff_manifest.get(shared_key):
             raise RuntimeError(f"Manifest uyumsuzlugu: '{shared_key}' manifest.json ve manifest.firefox.json arasinda farkli.")
     with open(os.path.join(NATIVE_DIR, "Models.cs"), encoding="utf-8") as fh:
@@ -165,7 +165,20 @@ def is_matching_signed_xpi(xpi_path: str, expected_ver: str) -> bool:
             if "META-INF/mozilla.rsa" not in names or "manifest.json" not in names:
                 return False
             m = json.loads(zf.read("manifest.json").decode("utf-8"))
-            return m.get("version") == expected_ver
+            if m.get("version") != expected_ver:
+                return False
+            with open(os.path.join(EXT_DIR, "manifest.firefox.json"), encoding="utf-8") as fh:
+                if m != json.load(fh):
+                    return False
+            for rel in EXT_FILES:
+                if rel == "manifest.json":
+                    continue
+                if rel not in names:
+                    return False
+                with open(os.path.join(EXT_DIR, rel), "rb") as fh:
+                    if zf.read(rel) != fh.read():
+                        return False
+            return True
     except Exception:
         return False
 

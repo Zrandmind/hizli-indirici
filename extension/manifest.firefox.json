@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Hızlı İndirici",
-  "version": "2.5.5",
+  "version": "2.6.0",
   "description": "YouTube, X, Instagram, TikTok, Reddit, SoundCloud ve Blerp içeriklerini tek tıkla MP3, MP4 (4K/2K/1080p/720p/480p/360p) ve GIF olarak indirir.",
   "browser_specific_settings": {
     "gecko": {
@@ -40,7 +40,8 @@
     "downloads",
     "cookies",
     "alarms",
-    "webRequest"
+    "webRequest",
+    "clipboardRead"
   ],
   "host_permissions": [
     "http://127.0.0.1:17890/*",

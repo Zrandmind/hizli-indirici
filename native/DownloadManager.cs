@@ -189,7 +189,8 @@ namespace HizliIndirici
             out string stdout,
             out string stderr,
             Action<Process> onStarted,
-            Action<Process> onFinished)
+            Action<Process> onFinished,
+            string workingDirectory = null)
         {
             exitCode = -1;
             stdout = "";
@@ -204,6 +205,10 @@ namespace HizliIndirici
                 psi.StandardOutputEncoding = Encoding.UTF8;
                 psi.StandardErrorEncoding = Encoding.UTF8;
                 psi.EnvironmentVariables["PYTHONUTF8"] = "1";
+                if (!string.IsNullOrEmpty(workingDirectory) && Directory.Exists(workingDirectory))
+                {
+                    psi.WorkingDirectory = workingDirectory;
+                }
 
                 using (Process p = Process.Start(psi))
                 {
@@ -346,7 +351,6 @@ namespace HizliIndirici
 
         public List<Dictionary<string, object>> ListJobs(int limit)
         {
-            ExpireStaleJobs();
             lock (_lock)
             {
                 return _jobs.Values

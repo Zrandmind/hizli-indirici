@@ -16,7 +16,7 @@ namespace HizliIndirici
 {
     internal static class AppConfig
     {
-        public const string AppVersion = "2.5.5";
+        public const string AppVersion = "2.6.0";
         public const string GitHubRepo = "mehmettasdmir/hizli-indirici";
         public const string GitHubLatestReleaseUrl = "https://api.github.com/repos/mehmettasdmir/hizli-indirici/releases/latest";
         public const string Host = "127.0.0.1";
@@ -251,7 +251,7 @@ namespace HizliIndirici
 
         public Dictionary<string, object> ToPublicDict()
         {
-            bool hasReady = !string.IsNullOrEmpty(ReadyFile) && File.Exists(ReadyFile);
+            bool hasReady = Status == "ready" && !string.IsNullOrEmpty(ReadyFile) && File.Exists(ReadyFile);
             Dictionary<string, object> d = new Dictionary<string, object>();
             d["id"] = Id;
             d["url"] = Url;

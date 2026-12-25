@@ -14,13 +14,33 @@ namespace HizliIndirici
 {
     internal static partial class InstallerAndUpdater
     {
+        private static bool IsAllowedDownloadHost(string host)
+        {
+            string h = (host ?? "").ToLowerInvariant();
+            string[] allowed =
+            {
+                "github.com",
+                "objects.githubusercontent.com",
+                "release-assets.githubusercontent.com",
+                "codeload.github.com",
+                "gyan.dev",
+                "www.gyan.dev"
+            };
+            for (int i = 0; i < allowed.Length; i++)
+            {
+                if (SecurityUtils.IsHostMatch(h, allowed[i])) return true;
+            }
+            return false;
+        }
+
         private static string DownloadHttpsToTempFile(string url, string label, Action<string, int> progress, string stageDir)
         {
             ConfigureTls();
+            ServicePointManager.DefaultConnectionLimit = 16;
             Uri current = new Uri(url);
-            if (!string.Equals(current.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(current.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) || !IsAllowedDownloadHost(current.Host))
             {
-                throw new InvalidOperationException("Yaln\u0131zca HTTPS indirmeler desteklenir.");
+                throw new InvalidOperationException("Yaln\u0131zca g\u00fcvenli HTTPS kaynaklar\u0131 desteklenir.");
             }
 
             HttpWebResponse finalResp = null;
@@ -60,9 +80,9 @@ namespace HizliIndirici
                         resp.Close();
                         if (string.IsNullOrEmpty(loc)) throw new InvalidOperationException("Ge\u00e7ersiz y\u00f6nlendirme.");
                         Uri nextUri = new Uri(current, loc);
-                        if (!string.Equals(nextUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+                        if (!string.Equals(nextUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) || !IsAllowedDownloadHost(nextUri.Host))
                         {
-                            throw new InvalidOperationException("HTTPS d\u0131\u015f\u0131 g\u00fcvenli olmayan y\u00f6nlendirme engellendi.");
+                            throw new InvalidOperationException("G\u00fcvenli olmayan y\u00f6nlendirme engellendi.");
                         }
                         current = nextUri;
                         continue;
@@ -378,7 +398,8 @@ namespace HizliIndirici
                 {
                     if (wex.Response != null)
                     {
-                        using (StreamReader sr = new StreamReader(wex.Response.GetResponseStream(), Encoding.UTF8))
+                        using (WebResponse errResp = wex.Response)
+                        using (StreamReader sr = new StreamReader(errResp.GetResponseStream(), Encoding.UTF8))
                         {
                             Dictionary<string, object> d = JsonUtil.DeserializeDict(sr.ReadToEnd());
                             string err = JsonUtil.GetString(d, "error", JsonUtil.GetString(d, "message", ""));

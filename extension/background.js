@@ -175,22 +175,22 @@ if (typeof chrome !== "undefined" && chrome.tabs?.onUpdated) {
 if (typeof chrome !== "undefined" && chrome.webRequest?.onBeforeSendHeaders) {
   const onBeforeSendHeadersHandler = (details) => {
     if (details.tabId < 0) return;
-    let referer = "";
-    let origin = "";
-    let userAgent = "";
-    for (const h of details.requestHeaders || []) {
-      const n = (h.name || "").toLowerCase();
-      if (n === "referer") referer = h.value || "";
-      else if (n === "origin") origin = h.value || "";
-      else if (n === "user-agent") userAgent = h.value || "";
-    }
     if (!snifferTabIds.has(details.tabId)) {
-      const hintUrl = details.initiator || details.documentUrl || details.originUrl || referer || origin || "";
+      const hintUrl = details.initiator || details.documentUrl || details.originUrl || "";
       if (isSniffHostUrl(hintUrl)) {
         snifferTabIds.add(details.tabId);
       } else {
         const maybePrio = classifyStreamUrl(details.url);
         if (maybePrio > 0 && chrome.tabs?.get) {
+          let referer = "";
+          let origin = "";
+          let userAgent = "";
+          for (const h of details.requestHeaders || []) {
+            const n = (h.name || "").toLowerCase();
+            if (n === "referer") referer = h.value || "";
+            else if (n === "origin") origin = h.value || "";
+            else if (n === "user-agent") userAgent = h.value || "";
+          }
           chrome.tabs.get(details.tabId).then((tab) => {
             if (tab?.url && isSniffHostUrl(tab.url)) {
               snifferTabIds.add(details.tabId);
@@ -200,6 +200,15 @@ if (typeof chrome !== "undefined" && chrome.webRequest?.onBeforeSendHeaders) {
         }
         return;
       }
+    }
+    let referer = "";
+    let origin = "";
+    let userAgent = "";
+    for (const h of details.requestHeaders || []) {
+      const n = (h.name || "").toLowerCase();
+      if (n === "referer") referer = h.value || "";
+      else if (n === "origin") origin = h.value || "";
+      else if (n === "user-agent") userAgent = h.value || "";
     }
     const prio = classifyStreamUrl(details.url);
     if (prio > 0) {
@@ -215,14 +224,14 @@ if (typeof chrome !== "undefined" && chrome.webRequest?.onBeforeSendHeaders) {
   try {
     chrome.webRequest.onBeforeSendHeaders.addListener(
       onBeforeSendHeadersHandler,
-      { urls: ["https://*/*", "http://*/*"] },
+      { urls: ["https://*/*", "http://*/*"], types: ["xmlhttprequest", "media", "other"] },
       ["requestHeaders", "extraHeaders"]
     );
   } catch {
     try {
       chrome.webRequest.onBeforeSendHeaders.addListener(
         onBeforeSendHeadersHandler,
-        { urls: ["https://*/*", "http://*/*"] },
+        { urls: ["https://*/*", "http://*/*"], types: ["xmlhttprequest", "media", "other"] },
         ["requestHeaders"]
       );
     } catch {}
@@ -255,7 +264,7 @@ if (typeof chrome !== "undefined" && chrome.webRequest?.onBeforeSendHeaders) {
       }
       recordCapturedStream(details.tabId, details.url, prio, savedHdrs?.referer || "", savedHdrs?.origin || "", savedHdrs?.userAgent || "");
     },
-    { urls: ["https://*/*", "http://*/*"] },
+    { urls: ["https://*/*", "http://*/*"], types: ["xmlhttprequest", "media", "other"] },
     ["responseHeaders"]
   );
 }
@@ -688,6 +697,13 @@ function b64ToUint8Array(b64) {
 
 async function fetchAndUploadBlerpBlob(rawUrl, tabId) {
   if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) return "";
+  try {
+    const parsed = new URL(rawUrl);
+    const h = parsed.hostname.toLowerCase();
+    if (h !== "blerp.com" && !h.endsWith(".blerp.com")) return "";
+  } catch {
+    return "";
+  }
   let bytes = null;
   let contentType = "application/octet-stream";
 
@@ -897,11 +913,17 @@ async function startDownload({
 
   const job = res.data.job;
   if (!quietToast) {
-    await sendTabToast(tabId, `İndiriliyor: ${label} — ${job.title}`, "success");
+    await sendTabToast(tabId, `İndiriliyor: ${label} — ${job?.title || title || ""}`, "success");
   }
   await scheduleActivePolling();
   await pollJobsOnce({ fromActivePoll: true });
-  return { ok: true, status: "started", job };
+  return {
+    ok: true,
+    status: "started",
+    job,
+    playlist: Boolean(res.data.playlist),
+    count: Number(res.data.count || 0),
+  };
 }
 
 async function _pollJobsInternal(fromActivePoll = false) {
@@ -975,7 +997,7 @@ async function _pollJobsInternal(fromActivePoll = false) {
       state.deliveredJobs[job.id] = true;
       await saveTrackedState(state);
       stateChanged = false;
-      const fallbackExt = job.format === "mp3" ? ".mp3" : job.format === "gif" ? ".gif" : ".mp4";
+      const fallbackExt = job.format === "mp3" ? ".mp3" : job.format === "gif" ? ".gif" : job.format === "srt" ? ".srt" : ".mp4";
       try {
         const dlId = await chrome.downloads.download({
           url: `${API_BASE}/api/file/${encodeURIComponent(job.id)}?t=${encodeURIComponent(job.download_token)}`,

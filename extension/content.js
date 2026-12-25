@@ -161,6 +161,8 @@
   let floatingEntry = null;
   let toastContainer = null;
   let activeMenuContext = null;
+  let lastMenuMediaKey = "";
+  let redditShadowSheet = null;
   let ytInlineBtn = null;
   let lastHref = "";
   let debounceTimer = null;
@@ -1654,6 +1656,12 @@
       return;
     }
     activeMenuContext = { ...ctx, anchor: anchorEl };
+    const nextMediaKey = extractMediaKey(ctx.url || "");
+    if (nextMediaKey !== lastMenuMediaKey) {
+      lastMenuMediaKey = nextMediaKey;
+      if (menuClipStartEl) menuClipStartEl.value = "";
+      if (menuClipEndEl) menuClipEndEl.value = "";
+    }
     renderMenuActiveJob();
     if (menuEl.__syncMenuSlider) {
       const vEl = ctx.videoEl || findMostVisibleVideo();
@@ -2605,6 +2613,7 @@
     const isReelsPage = /\/(reel|reels)(\/|$)/.test(location.pathname);
     for (const video of document.querySelectorAll("video")) {
       if (!isReadyVideo(video, true)) continue;
+      if (videoButtons.get(video)?.isConnected && !isInViewport(video)) continue;
 
       const reelsRail = findInstagramReelsActionRail(video);
       if (reelsRail) {
@@ -2776,6 +2785,7 @@
 
     for (const video of document.querySelectorAll("video")) {
       if (!isReadyVideo(video, true)) continue;
+      if (videoButtons.get(video)?.isConnected && !isInViewport(video)) continue;
 
       const found = findTikTokActionRail(video);
       if (found) {
@@ -3052,7 +3062,20 @@
   `;
 
   function ensureRedditShadowStyle(root) {
-    if (!root || root.querySelector("style[data-hi-rd-style]")) return;
+    if (!root) return;
+    try {
+      if (typeof CSSStyleSheet === "function" && Array.isArray(root.adoptedStyleSheets)) {
+        if (!redditShadowSheet) {
+          redditShadowSheet = new CSSStyleSheet();
+          redditShadowSheet.replaceSync(REDDIT_SHADOW_CSS);
+        }
+        if (!root.adoptedStyleSheets.includes(redditShadowSheet)) {
+          root.adoptedStyleSheets = [...root.adoptedStyleSheets, redditShadowSheet];
+        }
+        return;
+      }
+    } catch {}
+    if (root.querySelector("style[data-hi-rd-style]")) return;
     const style = document.createElement("style");
     style.setAttribute("data-hi-rd-style", "1");
     style.textContent = REDDIT_SHADOW_CSS;
@@ -3276,8 +3299,19 @@
     if (!url && probed.lastPlayedAudioUrl) {
       url = probed.lastPlayedAudioUrl;
     }
+    const rawSpImg = sp.get("imageUrl") || "";
+    let safeSpImg = "";
+    if (rawSpImg) {
+      try {
+        const u = new URL(rawSpImg);
+        const h = u.hostname.toLowerCase();
+        if ((u.protocol === "https:" || u.protocol === "http:") && (h === "blerp.com" || h.endsWith(".blerp.com"))) {
+          safeSpImg = u.href;
+        }
+      } catch {}
+    }
     const imgUrl =
-      sp.get("imageUrl") ||
+      safeSpImg ||
       document.querySelector('meta[property="og:image"]')?.getAttribute("content") ||
       document.querySelector('img[src*="cdn.blerp.com/thumbnails/"]')?.getAttribute("src") ||
       "";

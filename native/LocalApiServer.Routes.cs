@@ -79,7 +79,7 @@ namespace HizliIndirici
                 {
                     long fileSize = new FileInfo(fullPath).Length;
                     string low = filename.ToLowerInvariant();
-                    string ctype = low.EndsWith(".mp3") ? "audio/mpeg" : (low.EndsWith(".gif") ? "image/gif" : "video/mp4");
+                    string ctype = low.EndsWith(".mp3") ? "audio/mpeg" : (low.EndsWith(".gif") ? "image/gif" : (low.EndsWith(".srt") ? "text/plain; charset=utf-8" : "video/mp4"));
                     string encodedName = Uri.EscapeDataString(filename);
 
                     client.SendTimeout = 300000;
@@ -288,7 +288,20 @@ namespace HizliIndirici
                     }
                     finally
                     {
-                        if (!started) Interlocked.Exchange(ref _appUpdateRunning, 0);
+                        if (!started)
+                        {
+                            Interlocked.Exchange(ref _appUpdateRunning, 0);
+                        }
+                        else
+                        {
+                            Thread resetThread = new Thread(delegate()
+                            {
+                                Thread.Sleep(60000);
+                                Interlocked.Exchange(ref _appUpdateRunning, 0);
+                            });
+                            resetThread.IsBackground = true;
+                            resetThread.Start();
+                        }
                     }
                 }
 
@@ -493,7 +506,7 @@ namespace HizliIndirici
                     {
                         double? ignoredStart;
                         SecurityUtils.NormalizeClipRange(st, ev - st, fmt, out ignoredStart, out clipDuration);
-                        if (!clipStart.HasValue) clipStart = st;
+                        if (clipDuration.HasValue && !clipStart.HasValue) clipStart = st;
                     }
                 }
             }

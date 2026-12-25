@@ -32,7 +32,7 @@ def _get_dotnet_local_appdata() -> str:
     return os.environ.get("LOCALAPPDATA", "")
 
 PORT = 17899
-EXPECTED_VERSION = "2.5.5"
+EXPECTED_VERSION = "2.6.0"
 ALLOWED_EXTENSION_ID = "oegdipinjjlamaaefnaiinbdbdiiieoo"
 ALLOWED_ORIGIN = f"chrome-extension://{ALLOWED_EXTENSION_ID}"
 ROGUE_EXT_ORIGIN = "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -48,6 +48,7 @@ class TestNativeExeArtifacts(unittest.TestCase):
             manifest = json.load(fh)
         self.assertEqual(manifest["manifest_version"], 3)
         self.assertEqual(manifest["version"], EXPECTED_VERSION)
+        self.assertIn("clipboardRead", manifest["permissions"])
         der = base64.b64decode(manifest["key"])
         digest = hashlib.sha256(der).hexdigest()[:32]
         derived_id = "".join(chr(ord("a") + int(c, 16)) for c in digest)
@@ -1063,6 +1064,8 @@ class TestNativeExeHttpSecurityAndLifecycle(unittest.TestCase):
         deadline = time.time() + 6.0
         time.sleep(0.12)
         while time.time() < deadline:
+            if cls.proc.poll() is not None:
+                raise RuntimeError(f"HizliIndirici.exe exited early with code {cls.proc.returncode}")
             conn = http.client.HTTPConnection("127.0.0.1", PORT, timeout=0.35)
             try:
                 conn.request("GET", "/api/health", headers={"X-App-Client": "hizli-indirici"})
@@ -1095,6 +1098,12 @@ class TestNativeExeHttpSecurityAndLifecycle(unittest.TestCase):
             test_tmp = os.path.join(local_app, "HizliIndirici", f"tmp_{PORT}")
             if os.path.isdir(test_tmp):
                 shutil.rmtree(test_tmp, ignore_errors=True)
+            test_pid = os.path.join(local_app, "HizliIndirici", f"service_{PORT}.pid")
+            if os.path.isfile(test_pid):
+                try:
+                    os.remove(test_pid)
+                except OSError:
+                    pass
 
     def _req(self, method: str, path: str, headers: dict[str, str], body: bytes = b"") -> tuple[int, dict, bytes]:
         conn = http.client.HTTPConnection("127.0.0.1", PORT, timeout=5)
@@ -1357,6 +1366,8 @@ class TestNativeExeHttpSecurityAndLifecycle(unittest.TestCase):
             "https://www.netflix.com/watch/1",
             "file:///C:/Windows/win.ini",
             "https://youtube.com.evil.com/v",
+            "https://reddit.com.evil.com/r/test/comments/1",
+            "https://127.0.0.1.nip.io/video.mp4",
             "https://user:pass@youtube.com/watch?v=123",
             "https://@youtube.com/watch?v=123",
             "https://youtube.com/watch?v=123\r\nX-Injected: 1",

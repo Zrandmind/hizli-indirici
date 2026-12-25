@@ -101,15 +101,24 @@
     return "";
   }
 
+  const MAX_CACHE_ENTRIES = 500;
+
+  function setCapped(map, key, val) {
+    if (map.size >= MAX_CACHE_ENTRIES && !map.has(key)) {
+      map.delete(map.keys().next().value);
+    }
+    map.set(key, val);
+  }
+
   function recordBiteMeta({ biteId, audioUrl, title, thumbUuid }) {
-    if (biteId && audioUrl) audioByBiteId.set(biteId, audioUrl);
-    if (biteId && title && !titleByBiteId.has(biteId)) titleByBiteId.set(biteId, title);
-    if (thumbUuid && biteId) biteIdByThumb.set(thumbUuid, biteId);
-    if (thumbUuid && audioUrl) audioByThumb.set(thumbUuid, audioUrl);
+    if (biteId && audioUrl) setCapped(audioByBiteId, biteId, audioUrl);
+    if (biteId && title && !titleByBiteId.has(biteId)) setCapped(titleByBiteId, biteId, title);
+    if (thumbUuid && biteId) setCapped(biteIdByThumb, thumbUuid, biteId);
+    if (thumbUuid && audioUrl) setCapped(audioByThumb, thumbUuid, audioUrl);
     const nt = normTitle(title);
     if (nt) {
-      if (biteId && !biteIdByTitle.has(nt)) biteIdByTitle.set(nt, biteId);
-      if (audioUrl && !audioByTitle.has(nt)) audioByTitle.set(nt, audioUrl);
+      if (biteId && !biteIdByTitle.has(nt)) setCapped(biteIdByTitle, nt, biteId);
+      if (audioUrl && !audioByTitle.has(nt)) setCapped(audioByTitle, nt, audioUrl);
     }
   }
 

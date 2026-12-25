@@ -6,7 +6,15 @@ const siteChip = document.getElementById("siteChip");
 const siteChipText = document.getElementById("siteChipText");
 const qualityPanelEl = document.getElementById("qualityPanel");
 const videoControlsEl = document.getElementById("videoControls");
+const clipboardCardEl = document.getElementById("clipboardCard");
+const clipboardLabelEl = document.getElementById("clipboardLabel");
+const clipboardUrlTextEl = document.getElementById("clipboardUrlText");
+const clipboardUseBtnEl = document.getElementById("clipboardUseBtn");
+const clipboardDismissBtnEl = document.getElementById("clipboardDismissBtn");
+const moreDrawerEl = document.getElementById("moreDrawer");
+const moreActiveBadgeEl = document.getElementById("moreActiveBadge");
 const tabTitleEl = document.getElementById("tabTitle");
+const estSpans = Array.from(document.querySelectorAll("[data-est]"));
 const actionFeedback = document.getElementById("actionFeedback");
 const updateFeedback = document.getElementById("updateFeedback");
 const jobsListEl = document.getElementById("jobsList");
@@ -51,6 +59,62 @@ let settingsLoaded = false;
 let jobsRenderSeq = 0;
 let lastRenderedJobs = [];
 let activeVideoDuration = 0;
+let clipboardOverrideUrl = "";
+let detectedClipboardUrl = "";
+
+function formatEstSize(mb) {
+  if (!Number.isFinite(mb) || mb <= 0) return "";
+  if (mb < 1) return `~${Math.max(100, Math.round(mb * 1024))} KB`;
+  if (mb < 10) return `~${mb.toFixed(1)} MB`;
+  return `~${Math.round(mb)} MB`;
+}
+
+function getEffectiveClipSeconds() {
+  if (activeVideoDuration <= 1) return 0;
+  const s = parseTimeToSeconds(clipStartInputEl?.value);
+  const e = parseTimeToSeconds(clipEndInputEl?.value);
+  if (s !== null || e !== null) {
+    const start = Math.max(0, s ?? 0);
+    const end = e !== null ? Math.min(activeVideoDuration, e) : activeVideoDuration;
+    if (end > start) return end - start;
+  }
+  return activeVideoDuration;
+}
+
+function updateEstimatedSizes() {
+  const dur = getEffectiveClipSeconds();
+  const rates = {
+    mp3: (Number(audioBitrateEl?.value) || 320) / 8192,
+    "2160p": 0.85,
+    "1440p": 0.47,
+    "1080p": 0.22,
+    "720p": 0.115,
+    "480p": 0.062,
+    "360p": 0.036,
+    gif: 0.32,
+  };
+  for (const el of estSpans) {
+    const key = el.dataset.est;
+    const fallback = el.dataset.fallback || "";
+    if (dur <= 1 || !rates[key]) {
+      el.textContent = fallback;
+      continue;
+    }
+    const effDur = key === "gif" ? Math.min(dur, 15) : dur;
+    const est = formatEstSize(effDur * rates[key]);
+    const hasArrow = fallback.includes("▴");
+    el.textContent = est ? (hasArrow ? `${est} ▴` : est) : fallback;
+  }
+}
+
+function updateMoreActiveBadge() {
+  if (!moreActiveBadgeEl) return;
+  const hasClip = Boolean(clipStartInputEl?.value?.trim() || clipEndInputEl?.value?.trim());
+  const hasSub = Boolean(subtitleModeEl && subtitleModeEl.value !== "off");
+  const hasDc = Boolean(discordLimitEl?.checked);
+  const hasPl = Boolean(playlistModeEl && !playlistBarEl?.classList.contains("hidden") && playlistModeEl.checked);
+  moreActiveBadgeEl.classList.toggle("hidden", !(hasClip || hasSub || hasDc || hasPl));
+}
 
 function syncClipSliderVisuals() {
   if (!clipSliderWrapEl || activeVideoDuration <= 1) return;
@@ -68,6 +132,8 @@ function syncClipSliderVisuals() {
     clipDurChipEl.textContent = formatSecondsToClock(e - s);
     clipDurChipEl.classList.toggle("hidden", !isTrimmed);
   }
+  updateEstimatedSizes();
+  updateMoreActiveBadge();
 }
 
 function configureClipSlider(durationSec) {
@@ -77,8 +143,10 @@ function configureClipSlider(durationSec) {
   if (dur <= 1) {
     clipSliderWrapEl.classList.add("hidden");
     if (clipDurChipEl) clipDurChipEl.classList.add("hidden");
+    if (clipEndInputEl) clipEndInputEl.placeholder = "01:30";
     return;
   }
+  if (clipEndInputEl) clipEndInputEl.placeholder = formatSecondsToClock(dur);
   clipRangeStartEl.min = "0";
   clipRangeStartEl.max = String(dur);
   clipRangeEndEl.min = "0";
@@ -89,10 +157,12 @@ function configureClipSlider(durationSec) {
   clipRangeEndEl.value = String(eVal !== null ? Math.min(dur, Math.floor(eVal)) : dur);
   clipSliderWrapEl.classList.remove("hidden");
   syncClipSliderVisuals();
+  updateEstimatedSizes();
 }
 
 function canStartDownload() {
-  return Boolean(detectSite(activeTab?.url)) && serviceOnline && !requestInFlight;
+  const targetUrl = clipboardOverrideUrl || activeTab?.url;
+  return Boolean(detectSite(targetUrl)) && serviceOnline && !requestInFlight;
 }
 
 function formatDisplay(fmt) {
@@ -610,7 +680,7 @@ async function refreshHealth() {
     statusText.textContent = "Hazır";
     offlineBanner.classList.add("hidden");
     const d = res.data || {};
-    versionInfoEl.textContent = `v${extVer} · yt-dlp ${d.yt_dlp_version || "?"}`;
+    versionInfoEl.textContent = d.yt_dlp_version ? `v${extVer} · yt-dlp ${d.yt_dlp_version}` : `v${extVer}`;
     if (d.app_version && extVer && d.app_version !== extVer) {
       if (compareVersions(extVer, d.app_version) > 0) {
         renderAppUpdateBanner(
@@ -691,6 +761,8 @@ async function loadSettings() {
     if (subtitleModeEl) subtitleModeEl.value = s.subtitleMode || "off";
     if (subtitleLangEl) subtitleLangEl.value = s.subtitleLang || "tr";
     settingsLoaded = true;
+    updateEstimatedSizes();
+    updateMoreActiveBadge();
   } catch {
   }
 }
@@ -723,7 +795,48 @@ function setButtonsEnabled(enabled) {
   if (srtDownloadBtnEl) srtDownloadBtnEl.disabled = !enabled;
 }
 
+async function probeClipboardForUrl(currentTabUrl) {
+  if (!clipboardCardEl || !navigator.clipboard?.readText) return;
+  try {
+    const raw = (await navigator.clipboard.readText() || "").trim();
+    if (!raw || raw.length > 1024 || !/^https?:\/\//i.test(raw)) return;
+    const firstToken = raw.split(/\s+/)[0];
+    const clipSite = detectSite(firstToken);
+    if (!clipSite || clipSite === "Video") return;
+    if (clipSite === "Blerp" && !/\/soundbites\/|[?&]itemId=|cdn\.blerp\.com\//i.test(firstToken)) return;
+    if (currentTabUrl && firstToken === currentTabUrl.trim()) return;
+    detectedClipboardUrl = firstToken;
+    if (clipboardLabelEl) clipboardLabelEl.textContent = `Panoda ${clipSite} linki bulundu`;
+    if (clipboardUrlTextEl) clipboardUrlTextEl.textContent = firstToken;
+    clipboardCardEl.classList.remove("hidden");
+  } catch {
+  }
+}
+
+function activateClipboardTarget(url) {
+  const site = detectSite(url);
+  if (!site) return;
+  clipboardOverrideUrl = url;
+  if (clipboardCardEl) clipboardCardEl.classList.add("hidden");
+  if (qualityPanelEl) qualityPanelEl.classList.remove("no-video");
+  if (videoControlsEl) videoControlsEl.classList.remove("hidden");
+  if (clipNowBtnEl) clipNowBtnEl.classList.add("hidden");
+  siteChip.dataset.site = site;
+  siteChipText.textContent = `${site} · Pano`;
+  tabTitleEl.textContent = url;
+  updateUhdRow(null);
+  configureClipSlider(0);
+  updateEstimatedSizes();
+  const hasPlaylist = isYouTubePlaylistUrl(url);
+  if (playlistBarEl) playlistBarEl.classList.toggle("hidden", !hasPlaylist);
+  if (playlistModeEl) playlistModeEl.checked = false;
+  setButtonsEnabled(canStartDownload());
+  updateMoreActiveBadge();
+}
+
 async function initActiveTab() {
+  clipboardOverrideUrl = "";
+  if (clipNowBtnEl) clipNowBtnEl.classList.remove("hidden");
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   activeTab = tab || null;
   const site = detectSite(activeTab?.url);
@@ -751,6 +864,7 @@ async function initActiveTab() {
     }
     updateUhdRow(ctx?.qualities);
     configureClipSlider(ctx?.duration);
+    updateEstimatedSizes();
     const hasPlaylist = isYouTubePlaylistUrl(activeTab?.url);
     if (playlistBarEl) playlistBarEl.classList.toggle("hidden", !hasPlaylist);
     if (playlistModeEl) {
@@ -761,6 +875,7 @@ async function initActiveTab() {
         playlistModeEl.checked = false;
       }
     }
+    updateMoreActiveBadge();
   } else {
     if (qualityPanelEl) qualityPanelEl.classList.add("no-video");
     if (videoControlsEl) videoControlsEl.classList.add("hidden");
@@ -769,17 +884,21 @@ async function initActiveTab() {
     tabTitleEl.textContent = "YouTube, X, Instagram, TikTok, Reddit, SoundCloud veya Blerp açın.";
     updateUhdRow(null);
     configureClipSlider(0);
+    updateEstimatedSizes();
     if (playlistBarEl) playlistBarEl.classList.add("hidden");
     if (playlistModeEl) playlistModeEl.checked = false;
     setButtonsEnabled(false);
+    updateMoreActiveBadge();
   }
+  await probeClipboardForUrl(activeTab?.url || "");
 }
 
 async function runPopupDownload(
   format,
   { fps = null, audioBitrate = null, gifMode = null, clipDuration = null } = {}
 ) {
-  if (!activeTab?.url || requestInFlight) return;
+  const effectiveUrl = clipboardOverrideUrl || activeTab?.url;
+  if (!effectiveUrl || requestInFlight) return;
   document.activeElement?.blur?.();
   requestInFlight = true;
   setButtonsEnabled(false);
@@ -806,7 +925,9 @@ async function runPopupDownload(
       : `${label} başlatılıyor...`
   );
   try {
-    const ctx = await resolveActiveVideoContext();
+    const ctx = clipboardOverrideUrl
+      ? { url: clipboardOverrideUrl, title: "", currentTime: 0 }
+      : await resolveActiveVideoContext();
     const usePlaylist = Boolean(playlistModeEl && !playlistBarEl?.classList.contains("hidden") && playlistModeEl.checked);
     const manualStart = parseTimeToSeconds(clipStartInputEl?.value);
     const manualEnd = parseTimeToSeconds(clipEndInputEl?.value);
@@ -837,7 +958,7 @@ async function runPopupDownload(
     }
     const res = await chrome.runtime.sendMessage({
       action: "startDownload",
-      url: usePlaylist ? activeTab.url : (ctx?.url || activeTab.url),
+      url: usePlaylist ? effectiveUrl : (ctx?.url || effectiveUrl),
       format,
       fps,
       audioBitrate,
@@ -849,8 +970,8 @@ async function runPopupDownload(
       subtitleMode: subMode,
       subtitleLang: subLang,
       imageUrl: ctx?.imageUrl || null,
-      title: ctx?.title || activeTab.title || "",
-      tabId: activeTab.id,
+      title: clipboardOverrideUrl ? "" : (ctx?.title || activeTab?.title || ""),
+      tabId: activeTab?.id,
       quietToast: true,
     });
     if (!res?.ok) {
@@ -913,24 +1034,47 @@ if (clipRangeStartEl && clipRangeEndEl) {
 
 if (clipStartInputEl) {
   clipStartInputEl.addEventListener("input", () => {
+    updateMoreActiveBadge();
+    updateEstimatedSizes();
     if (activeVideoDuration <= 1 || !clipRangeStartEl) return;
-    const s = parseTimeToSeconds(clipStartInputEl.value);
-    clipRangeStartEl.value = String(s !== null ? Math.min(activeVideoDuration - 1, Math.floor(s)) : 0);
-    syncClipSliderVisuals();
+    const raw = clipStartInputEl.value.trim();
+    if (!raw) {
+      clipRangeStartEl.value = "0";
+      syncClipSliderVisuals();
+      return;
+    }
+    const s = parseTimeToSeconds(raw);
+    if (s !== null) {
+      clipRangeStartEl.value = String(Math.min(activeVideoDuration - 1, Math.floor(s)));
+      syncClipSliderVisuals();
+    }
   });
 }
 
 if (clipEndInputEl) {
   clipEndInputEl.addEventListener("input", () => {
+    updateMoreActiveBadge();
+    updateEstimatedSizes();
     if (activeVideoDuration <= 1 || !clipRangeEndEl) return;
-    const e = parseTimeToSeconds(clipEndInputEl.value);
-    clipRangeEndEl.value = String(e !== null ? Math.min(activeVideoDuration, Math.floor(e)) : activeVideoDuration);
-    syncClipSliderVisuals();
+    const raw = clipEndInputEl.value.trim();
+    if (!raw) {
+      clipRangeEndEl.value = String(activeVideoDuration);
+      syncClipSliderVisuals();
+      return;
+    }
+    const e = parseTimeToSeconds(raw);
+    if (e !== null) {
+      clipRangeEndEl.value = String(Math.min(activeVideoDuration, Math.floor(e)));
+      syncClipSliderVisuals();
+    }
   });
 }
 
 if (subtitleModeEl) {
-  subtitleModeEl.addEventListener("change", () => persistSettings({ subtitleMode: subtitleModeEl.value }));
+  subtitleModeEl.addEventListener("change", () => {
+    persistSettings({ subtitleMode: subtitleModeEl.value });
+    updateMoreActiveBadge();
+  });
 }
 
 if (subtitleLangEl) {
@@ -939,6 +1083,23 @@ if (subtitleLangEl) {
 
 if (srtDownloadBtnEl) {
   srtDownloadBtnEl.addEventListener("click", () => runPopupDownload("srt"));
+}
+
+if (clipboardUseBtnEl) {
+  clipboardUseBtnEl.addEventListener("click", () => {
+    if (detectedClipboardUrl) activateClipboardTarget(detectedClipboardUrl);
+  });
+}
+
+if (clipboardDismissBtnEl) {
+  clipboardDismissBtnEl.addEventListener("click", () => {
+    detectedClipboardUrl = "";
+    if (clipboardCardEl) clipboardCardEl.classList.add("hidden");
+  });
+}
+
+if (playlistModeEl) {
+  playlistModeEl.addEventListener("change", () => updateMoreActiveBadge());
 }
 
 for (const pill of subPills) {
@@ -954,13 +1115,17 @@ for (const pill of subPills) {
 }
 
 saveModeEl.addEventListener("change", () => persistSettings({ saveMode: saveModeEl.value }));
-audioBitrateEl.addEventListener("change", () => persistSettings({ audioBitrate: audioBitrateEl.value }));
+audioBitrateEl.addEventListener("change", () => {
+  persistSettings({ audioBitrate: audioBitrateEl.value });
+  updateEstimatedSizes();
+});
 showFloatingEl.addEventListener("change", () =>
   persistSettings({ showFloatingButton: showFloatingEl.checked })
 );
-discordLimitEl.addEventListener("change", () =>
-  persistSettings({ discordLimit: discordLimitEl.checked })
-);
+discordLimitEl.addEventListener("change", () => {
+  persistSettings({ discordLimit: discordLimitEl.checked });
+  updateMoreActiveBadge();
+});
 
 clearJobsBtn.addEventListener("click", async () => {
   if (clearJobsBtn.disabled) return;
@@ -1029,6 +1194,10 @@ if (chrome.storage?.onChanged) {
     if (s.audioBitrate) audioBitrateEl.value = String(s.audioBitrate);
     if (typeof s.showFloatingButton === "boolean") showFloatingEl.checked = s.showFloatingButton;
     if (typeof s.discordLimit === "boolean") discordLimitEl.checked = s.discordLimit;
+    if (typeof s.subtitleMode === "string" && subtitleModeEl) subtitleModeEl.value = s.subtitleMode;
+    if (typeof s.subtitleLang === "string" && subtitleLangEl) subtitleLangEl.value = s.subtitleLang;
+    updateEstimatedSizes();
+    updateMoreActiveBadge();
   });
 }
 

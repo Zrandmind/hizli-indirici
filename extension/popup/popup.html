@@ -32,38 +32,23 @@
 
     <div id="versionBanner" class="banner warn hidden"></div>
 
+    <div id="clipboardCard" class="clipboard-card hidden">
+      <div class="clipboard-head">
+        <span id="clipboardLabel" class="clipboard-title">Panoda kopyalanan link bulundu</span>
+        <button type="button" id="clipboardDismissBtn" class="clipboard-close" title="Kapat" aria-label="Kapat">✕</button>
+      </div>
+      <p id="clipboardUrlText" class="clipboard-url"></p>
+      <button type="button" id="clipboardUseBtn" class="clipboard-use-btn">Kopyalanan linki indir</button>
+    </div>
+
     <section id="qualityPanel" class="panel quality-panel no-video">
       <p id="tabTitle" class="tab-title">Sekme kontrol ediliyor...</p>
 
       <div id="videoControls" class="video-controls hidden">
-      <div id="uhdRow" class="row-uhd hidden">
-        <div id="cell4k" class="fmt-cell align-left hidden">
-          <button type="button" class="fmt-btn uhd" data-format="2160p">
-            <strong>4K</strong><span>2160p ▴</span>
-          </button>
-          <div class="sub-popover" role="menu" aria-label="4K FPS">
-            <button type="button" class="sub-pill" data-format="2160p" data-fps="60">60 FPS</button>
-            <button type="button" class="sub-pill" data-format="2160p" data-fps="45">45 FPS</button>
-            <button type="button" class="sub-pill" data-format="2160p" data-fps="30">30 FPS</button>
-          </div>
-        </div>
-
-        <div id="cell2k" class="fmt-cell align-right hidden">
-          <button type="button" class="fmt-btn uhd" data-format="1440p">
-            <strong>2K</strong><span>1440p ▴</span>
-          </button>
-          <div class="sub-popover" role="menu" aria-label="2K FPS">
-            <button type="button" class="sub-pill" data-format="1440p" data-fps="60">60 FPS</button>
-            <button type="button" class="sub-pill" data-format="1440p" data-fps="45">45 FPS</button>
-            <button type="button" class="sub-pill" data-format="1440p" data-fps="30">30 FPS</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="row-3">
+      <div class="row-3 row-primary">
         <div class="fmt-cell align-left">
           <button type="button" class="fmt-btn" data-format="mp3">
-            <strong>MP3</strong><span>Ses ▴</span>
+            <strong>MP3</strong><span data-est="mp3" data-fallback="Ses ▴">Ses ▴</span>
           </button>
           <div class="sub-popover" role="menu" aria-label="MP3 kalitesi">
             <button type="button" class="sub-pill" data-format="mp3" data-bitrate="320">320k</button>
@@ -75,7 +60,7 @@
 
         <div class="fmt-cell align-center">
           <button type="button" class="fmt-btn" data-format="1080p">
-            <strong>1080p</strong><span>FPS ▴</span>
+            <strong>1080p</strong><span data-est="1080p" data-fallback="FPS ▴">FPS ▴</span>
           </button>
           <div class="sub-popover" role="menu" aria-label="1080p FPS">
             <button type="button" class="sub-pill" data-format="1080p" data-fps="60">60 FPS</button>
@@ -85,31 +70,8 @@
         </div>
 
         <div class="fmt-cell align-right">
-          <button type="button" class="fmt-btn" data-format="720p">
-            <strong>720p</strong><span>FPS ▴</span>
-          </button>
-          <div class="sub-popover" role="menu" aria-label="720p FPS">
-            <button type="button" class="sub-pill" data-format="720p" data-fps="60">60 FPS</button>
-            <button type="button" class="sub-pill" data-format="720p" data-fps="45">45 FPS</button>
-            <button type="button" class="sub-pill" data-format="720p" data-fps="30">30 FPS</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="row-3 row-bottom">
-        <div class="fmt-cell">
-          <button type="button" class="fmt-btn compact" data-format="480p">
-            <strong>480p</strong><span>SD</span>
-          </button>
-        </div>
-        <div class="fmt-cell">
-          <button type="button" class="fmt-btn compact" data-format="360p">
-            <strong>360p</strong><span>Küçük</span>
-          </button>
-        </div>
-        <div class="fmt-cell align-right">
-          <button type="button" class="fmt-btn compact gif" data-format="gif">
-            <strong>GIF</strong><span>Klip ▴</span>
+          <button type="button" class="fmt-btn gif" data-format="gif">
+            <strong>GIF</strong><span data-est="gif" data-fallback="Klip ▴">Klip ▴</span>
           </button>
           <div class="sub-popover" role="menu" aria-label="GIF aralığı">
             <button type="button" class="sub-pill" data-format="gif" data-gif-mode="now" data-duration="8">Bu An 8s</button>
@@ -120,61 +82,116 @@
         </div>
       </div>
 
-      <div class="clip-box" title="İsteğe bağlı: sadece belirli dakika/saniye aralığını MP3 veya MP4 olarak indir (boş bırakırsan tamamı iner)">
-        <div class="clip-bar">
-          <span class="clip-label">Kesit</span>
-          <input type="text" id="clipStartInput" class="clip-input" placeholder="00:00" inputmode="numeric" maxlength="10" aria-label="Başlangıç zamanı" />
-          <span class="clip-sep">–</span>
-          <input type="text" id="clipEndInput" class="clip-input" placeholder="01:30" inputmode="numeric" maxlength="10" aria-label="Bitiş zamanı" />
-          <span id="clipDurChip" class="clip-dur-chip hidden">00:00</span>
-          <button type="button" id="clipNowBtn" class="clip-now-btn" title="Videonun şu anki saniyesini başlangıca yaz">Şu An</button>
-        </div>
-        <div id="clipSliderWrap" class="clip-slider-wrap hidden">
-          <div class="clip-slider-track">
-            <div id="clipSliderFill" class="clip-slider-fill"></div>
+      <details id="moreDrawer" class="more-drawer">
+        <summary class="more-summary">
+          <span>Diğer kaliteler &amp; Seçenekler</span>
+          <span id="moreActiveBadge" class="more-active-badge hidden">Aktif</span>
+        </summary>
+        <div class="more-body">
+          <div id="uhdRow" class="row-uhd hidden">
+            <div id="cell4k" class="fmt-cell align-left hidden">
+              <button type="button" class="fmt-btn uhd" data-format="2160p">
+                <strong>4K</strong><span data-est="2160p" data-fallback="2160p ▴">2160p ▴</span>
+              </button>
+              <div class="sub-popover" role="menu" aria-label="4K FPS">
+                <button type="button" class="sub-pill" data-format="2160p" data-fps="60">60 FPS</button>
+                <button type="button" class="sub-pill" data-format="2160p" data-fps="45">45 FPS</button>
+                <button type="button" class="sub-pill" data-format="2160p" data-fps="30">30 FPS</button>
+              </div>
+            </div>
+
+            <div id="cell2k" class="fmt-cell align-right hidden">
+              <button type="button" class="fmt-btn uhd" data-format="1440p">
+                <strong>2K</strong><span data-est="1440p" data-fallback="1440p ▴">1440p ▴</span>
+              </button>
+              <div class="sub-popover" role="menu" aria-label="2K FPS">
+                <button type="button" class="sub-pill" data-format="1440p" data-fps="60">60 FPS</button>
+                <button type="button" class="sub-pill" data-format="1440p" data-fps="45">45 FPS</button>
+                <button type="button" class="sub-pill" data-format="1440p" data-fps="30">30 FPS</button>
+              </div>
+            </div>
           </div>
-          <input type="range" id="clipRangeStart" class="clip-range" min="0" max="100" value="0" step="1" aria-label="Kesit başlangıç kaydırıcı" />
-          <input type="range" id="clipRangeEnd" class="clip-range" min="0" max="100" value="100" step="1" aria-label="Kesit bitiş kaydırıcı" />
+
+          <div class="row-3 row-bottom">
+            <div class="fmt-cell align-left">
+              <button type="button" class="fmt-btn compact" data-format="720p">
+                <strong>720p</strong><span data-est="720p" data-fallback="FPS ▴">FPS ▴</span>
+              </button>
+              <div class="sub-popover" role="menu" aria-label="720p FPS">
+                <button type="button" class="sub-pill" data-format="720p" data-fps="60">60 FPS</button>
+                <button type="button" class="sub-pill" data-format="720p" data-fps="45">45 FPS</button>
+                <button type="button" class="sub-pill" data-format="720p" data-fps="30">30 FPS</button>
+              </div>
+            </div>
+            <div class="fmt-cell align-center">
+              <button type="button" class="fmt-btn compact" data-format="480p">
+                <strong>480p</strong><span data-est="480p" data-fallback="SD">SD</span>
+              </button>
+            </div>
+            <div class="fmt-cell align-right">
+              <button type="button" class="fmt-btn compact" data-format="360p">
+                <strong>360p</strong><span data-est="360p" data-fallback="Küçük">Küçük</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="clip-box" title="İsteğe bağlı: sadece belirli dakika/saniye aralığını MP3 veya MP4 olarak indir (boş bırakırsan tamamı iner)">
+            <div class="clip-bar">
+              <span class="clip-label">Kesit</span>
+              <input type="text" id="clipStartInput" class="clip-input" placeholder="00:00" inputmode="numeric" maxlength="10" aria-label="Başlangıç zamanı" />
+              <span class="clip-sep">–</span>
+              <input type="text" id="clipEndInput" class="clip-input" placeholder="01:30" inputmode="numeric" maxlength="10" aria-label="Bitiş zamanı" />
+              <span id="clipDurChip" class="clip-dur-chip hidden">00:00</span>
+              <button type="button" id="clipNowBtn" class="clip-now-btn" title="Videonun şu anki saniyesini başlangıca yaz">Şu An</button>
+            </div>
+            <div id="clipSliderWrap" class="clip-slider-wrap hidden">
+              <div class="clip-slider-track">
+                <div id="clipSliderFill" class="clip-slider-fill"></div>
+              </div>
+              <input type="range" id="clipRangeStart" class="clip-range" min="0" max="100" value="0" step="1" aria-label="Kesit başlangıç kaydırıcı" />
+              <input type="range" id="clipRangeEnd" class="clip-range" min="0" max="100" value="100" step="1" aria-label="Kesit bitiş kaydırıcı" />
+            </div>
+          </div>
+
+          <div class="sub-bar" title="YouTube/video altyazısını MP4 içine gömebilir, videoya yakabilir veya sadece .srt olarak indirebilirsin">
+            <span class="sub-label">Altyazı</span>
+            <select id="subtitleMode" class="sub-select" aria-label="Altyazı modu">
+              <option value="off">Kapalı</option>
+              <option value="soft">MP4 Göm</option>
+              <option value="hard">Videoya Yak</option>
+            </select>
+            <select id="subtitleLang" class="sub-select lang" aria-label="Altyazı dili">
+              <option value="tr">TR</option>
+              <option value="en">EN</option>
+              <option value="tr,en">TR+EN</option>
+              <option value="auto">Oto</option>
+            </select>
+            <button type="button" id="srtDownloadBtn" class="srt-btn" title="Sadece .srt altyazı dosyasını indir">.SRT</button>
+          </div>
+
+          <label id="playlistBar" class="discord-bar playlist-bar hidden" title="İşaretlenirse oynatma listesindeki tüm videolar (en fazla 25) seçtiğin formatta toplu indirilir">
+            <span class="dc-copy">
+              <span class="dc-label">Tüm oynatma listesini indir</span>
+              <span class="dc-badge pl-badge">Toplu</span>
+            </span>
+            <span class="toggle-switch dc-toggle">
+              <input type="checkbox" id="playlistMode" />
+              <span class="toggle-track"></span>
+            </span>
+          </label>
+
+          <label class="discord-bar" title="İşaretlenirse indirilen video veya GIF Discord 10 MB limitine sığdırılır (2K/4K hariç)">
+            <span class="dc-copy">
+              <span class="dc-label">Discord için küçült</span>
+              <span class="dc-badge">&lt;10 MB</span>
+            </span>
+            <span class="toggle-switch dc-toggle">
+              <input type="checkbox" id="discordLimit" />
+              <span class="toggle-track"></span>
+            </span>
+          </label>
         </div>
-      </div>
-
-      <div class="sub-bar" title="YouTube/video altyazısını MP4 içine gömebilir, videoya yakabilir veya sadece .srt olarak indirebilirsin">
-        <span class="sub-label">Altyazı</span>
-        <select id="subtitleMode" class="sub-select" aria-label="Altyazı modu">
-          <option value="off">Kapalı</option>
-          <option value="soft">MP4 Göm</option>
-          <option value="hard">Videoya Yak</option>
-        </select>
-        <select id="subtitleLang" class="sub-select lang" aria-label="Altyazı dili">
-          <option value="tr">TR</option>
-          <option value="en">EN</option>
-          <option value="tr,en">TR+EN</option>
-          <option value="auto">Oto</option>
-        </select>
-        <button type="button" id="srtDownloadBtn" class="srt-btn" title="Sadece .srt altyazı dosyasını indir">.SRT</button>
-      </div>
-
-      <label id="playlistBar" class="discord-bar playlist-bar hidden" title="İşaretlenirse oynatma listesindeki tüm videolar (en fazla 25) seçtiğin formatta toplu indirilir">
-        <span class="dc-copy">
-          <span class="dc-label">Tüm oynatma listesini indir</span>
-          <span class="dc-badge pl-badge">Toplu</span>
-        </span>
-        <span class="toggle-switch dc-toggle">
-          <input type="checkbox" id="playlistMode" />
-          <span class="toggle-track"></span>
-        </span>
-      </label>
-
-      <label class="discord-bar" title="İşaretlenirse indirilen video veya GIF Discord 10 MB limitine sığdırılır (2K/4K hariç)">
-        <span class="dc-copy">
-          <span class="dc-label">Discord için küçült</span>
-          <span class="dc-badge">&lt;10 MB</span>
-        </span>
-        <span class="toggle-switch dc-toggle">
-          <input type="checkbox" id="discordLimit" />
-          <span class="toggle-track"></span>
-        </span>
-      </label>
+      </details>
       </div>
 
       <p id="actionFeedback" class="feedback hidden"></p>

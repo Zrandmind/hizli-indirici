@@ -38,10 +38,10 @@ namespace HizliIndirici
         public static string BuildSubtitleLangSpec(string lang)
         {
             string norm = NormalizeSubtitleLang(lang);
-            if (norm == "en") return "en.*,en";
-            if (norm == "tr,en") return "tr.*,tr,en.*,en";
-            if (norm == "auto") return "tr.*,tr,en.*,en,.*-orig";
-            return "tr.*,tr";
+            if (norm == "en") return "en";
+            if (norm == "tr,en") return "tr,en";
+            if (norm == "auto") return "tr,en";
+            return "tr";
         }
 
         public static readonly HashSet<int> ValidFps = new HashSet<int> { 30, 45, 60 };
@@ -126,6 +126,30 @@ namespace HizliIndirici
         public static void EnsurePrivateDirectory(string dirPath)
         {
             Directory.CreateDirectory(dirPath);
+            if (IsRunningInAppContainer()) return;
+            try
+            {
+                using (WindowsIdentity current = WindowsIdentity.GetCurrent())
+                {
+                    if (current == null || current.User == null) return;
+                    DirectorySecurity sec = new DirectorySecurity();
+                    sec.SetAccessRuleProtection(true, false);
+                    sec.AddAccessRule(new FileSystemAccessRule(
+                        current.User,
+                        FileSystemRights.FullControl,
+                        InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                        PropagationFlags.None,
+                        AccessControlType.Allow));
+                    sec.AddAccessRule(new FileSystemAccessRule(
+                        new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+                        FileSystemRights.FullControl,
+                        InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                        PropagationFlags.None,
+                        AccessControlType.Allow));
+                    Directory.SetAccessControl(dirPath, sec);
+                }
+            }
+            catch { }
         }
 
         public static void ApplyPrivateFileAcl(string filePath)
@@ -273,6 +297,22 @@ namespace HizliIndirici
             else if (host.IndexOf('.') < 0)
             {
                 return false;
+            }
+            else
+            {
+                try
+                {
+                    IPAddress[] resolved = Dns.GetHostAddresses(host);
+                    if (resolved == null || resolved.Length == 0) return false;
+                    for (int i = 0; i < resolved.Length; i++)
+                    {
+                        if (IsPrivateOrLoopbackIp(resolved[i])) return false;
+                    }
+                }
+                catch
+                {
+                    return false;
+                }
             }
             normalizedUrl = uri.AbsoluteUri;
             return true;

@@ -132,7 +132,7 @@ namespace HizliIndirici
             return RunFfmpeg(job, args, timeoutMs, out ignored);
         }
 
-        private bool RunFfmpeg(Job job, List<string> args, int timeoutMs, out bool timedOut)
+        private bool RunFfmpeg(Job job, List<string> args, int timeoutMs, out bool timedOut, string workingDirectory = null)
         {
             timedOut = false;
             if (job != null && job.CancelRequested) return false;
@@ -163,7 +163,8 @@ namespace HizliIndirici
                         lock (_lock) { if (job.RunningProcess == p) job.RunningProcess = null; }
                     }
                     UntrackChild(p);
-                });
+                },
+                workingDirectory);
             if (!finished)
             {
                 timedOut = true;
@@ -208,11 +209,12 @@ namespace HizliIndirici
                 List<string> args = new List<string>
                 {
                     "-y", "-i", filePath,
-                    "-map", "0:v:0", "-map", "0:a:0?",
+                    "-map", "0:v:0", "-map", "0:a:0?", "-map", "0:s?",
                     "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
                     "-r", targetFps.ToString(CultureInfo.InvariantCulture),
-                    "-pix_fmt", "yuv420p"
+                    "-pix_fmt", "yuv420p",
+                    "-c:s", "mov_text"
                 };
                 args.AddRange(audioArgs);
                 args.AddRange(new[] { "-movflags", "+faststart", "-threads", threads, outPath });
@@ -309,8 +311,9 @@ namespace HizliIndirici
                 List<string> aArgs = new List<string>
                 {
                     "-y", "-i", filePath,
-                    "-map", "0:a:0",
+                    "-map", "0:a:0", "-map", "0:v:0?",
                     "-c:a", "libmp3lame", "-b:a", targetAk.ToString(CultureInfo.InvariantCulture) + "k",
+                    "-c:v", "copy", "-map_metadata", "0", "-id3v2_version", "3",
                     "-threads", threads, outAudio
                 };
                 if (RunFfmpeg(job, aArgs, ffTimeoutMs) && File.Exists(outAudio) && new FileInfo(outAudio).Length > 0)
@@ -348,13 +351,14 @@ namespace HizliIndirici
                 List<string> vArgs = new List<string>
                 {
                     "-y", "-i", filePath,
-                    "-map", "0:v:0", "-map", "0:a:0?",
+                    "-map", "0:v:0", "-map", "0:a:0?", "-map", "0:s?",
                     "-vf", vf,
                     "-c:v", "libx264", "-preset", "veryfast",
                     "-b:v", vk.ToString(CultureInfo.InvariantCulture) + "k",
                     "-maxrate", ((int)(vk * 1.15)).ToString(CultureInfo.InvariantCulture) + "k",
                     "-bufsize", (vk * 2).ToString(CultureInfo.InvariantCulture) + "k",
-                    "-pix_fmt", "yuv420p"
+                    "-pix_fmt", "yuv420p",
+                    "-c:s", "mov_text"
                 };
                 if (applyFps)
                 {
@@ -407,44 +411,102 @@ namespace HizliIndirici
             return filePath;
         }
 
-        private static string EscapeFfmpegSubtitlePath(string path)
+        private static string PrepareClippedSrt(string srtPath, string destPath, double offsetSec)
         {
-            string norm = (path ?? "").Replace("\\", "/");
-            norm = norm.Replace(":", "\\:");
-            norm = norm.Replace("'", "'\\''");
-            return norm;
+            if (offsetSec <= 0.01)
+            {
+                File.Copy(srtPath, destPath, true);
+                return destPath;
+            }
+            string raw = File.ReadAllText(srtPath, Encoding.UTF8);
+            Regex timeRx = new Regex(@"(\d{2}):(\d{2}):(\d{2}),(\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2}),(\d{3})");
+            StringBuilder sb = new StringBuilder();
+            string[] blocks = Regex.Split(raw.Replace("\r\n", "\n"), @"\n{2,}");
+            int seq = 0;
+            foreach (string block in blocks)
+            {
+                string trimmed = block.Trim();
+                if (string.IsNullOrEmpty(trimmed)) continue;
+                Match m = timeRx.Match(trimmed);
+                if (!m.Success) continue;
+                double s = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) * 3600
+                    + int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture) * 60
+                    + int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture)
+                    + int.Parse(m.Groups[4].Value, CultureInfo.InvariantCulture) / 1000.0;
+                double e = int.Parse(m.Groups[5].Value, CultureInfo.InvariantCulture) * 3600
+                    + int.Parse(m.Groups[6].Value, CultureInfo.InvariantCulture) * 60
+                    + int.Parse(m.Groups[7].Value, CultureInfo.InvariantCulture)
+                    + int.Parse(m.Groups[8].Value, CultureInfo.InvariantCulture) / 1000.0;
+                double ns = Math.Max(0.0, s - offsetSec);
+                double ne = e - offsetSec;
+                if (ne <= 0.05) continue;
+                seq++;
+                TimeSpan tsS = TimeSpan.FromSeconds(ns);
+                TimeSpan tsE = TimeSpan.FromSeconds(ne);
+                string newRange = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0:00}:{1:00}:{2:00},{3:000} --> {4:00}:{5:00}:{6:00},{7:000}",
+                    (int)tsS.TotalHours, tsS.Minutes, tsS.Seconds, tsS.Milliseconds,
+                    (int)tsE.TotalHours, tsE.Minutes, tsE.Seconds, tsE.Milliseconds);
+                string[] lines = trimmed.Split('\n');
+                sb.AppendLine(seq.ToString(CultureInfo.InvariantCulture));
+                sb.AppendLine(newRange);
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    if (i == 0 && Regex.IsMatch(lines[i].Trim(), @"^\d+$")) continue;
+                    if (timeRx.IsMatch(lines[i])) continue;
+                    sb.AppendLine(lines[i]);
+                }
+                sb.AppendLine();
+            }
+            File.WriteAllText(destPath, sb.ToString(), new UTF8Encoding(false));
+            return destPath;
         }
 
-        private string BurnSubtitlesIfNeeded(Job job, string videoPath, string srtPath, string jobDir)
+        private string BurnSubtitlesIfNeeded(Job job, string videoPath, string srtPath, string jobDir, double clipOffsetSec = 0.0)
         {
             if (string.IsNullOrEmpty(videoPath) || !File.Exists(videoPath) || string.IsNullOrEmpty(srtPath) || !File.Exists(srtPath))
             {
                 return videoPath;
             }
+            string localSrt = Path.Combine(jobDir, "sub.srt");
+            PrepareClippedSrt(srtPath, localSrt, clipOffsetSec);
+            if (!File.Exists(localSrt) || new FileInfo(localSrt).Length == 0)
+            {
+                return videoPath;
+            }
+            MediaProbe probe = ProbeMedia(videoPath);
+            int ffTimeoutMs = ComputeFfmpegTimeoutMs(probe.Duration);
             string outVideo = Path.Combine(jobDir, "burned_sub.mp4");
             string threads = Math.Max(2, Math.Min(Environment.ProcessorCount - 1, 6)).ToString(CultureInfo.InvariantCulture);
-            string escapedSrt = EscapeFfmpegSubtitlePath(srtPath);
-            List<string> args = new List<string>
+            string[][] audioVariants = probe.HasAudio
+                ? new[] { new[] { "-c:a", "copy" }, new[] { "-c:a", "aac", "-b:a", "192k" } }
+                : new[] { new[] { "-an" } };
+            foreach (string[] audioArgs in audioVariants)
             {
-                "-y",
-                "-i", videoPath,
-                "-vf", "subtitles='" + escapedSrt + "'",
-                "-c:v", "libx264",
-                "-preset", "veryfast",
-                "-crf", "22",
-                "-pix_fmt", "yuv420p",
-                "-c:a", "copy",
-                "-movflags", "+faststart",
-                "-threads", threads,
-                outVideo
-            };
-            bool ok = RunFfmpeg(job, args, 300000);
-            if (ok && File.Exists(outVideo) && new FileInfo(outVideo).Length > 0)
-            {
-                try { File.Delete(videoPath); } catch { }
-                return outVideo;
+                if (job != null && job.CancelRequested) break;
+                List<string> args = new List<string>
+                {
+                    "-y",
+                    "-i", videoPath,
+                    "-vf", "subtitles=sub.srt,scale=trunc(iw/2)*2:trunc(ih/2)*2",
+                    "-c:v", "libx264",
+                    "-preset", "veryfast",
+                    "-crf", "22",
+                    "-pix_fmt", "yuv420p"
+                };
+                args.AddRange(audioArgs);
+                args.AddRange(new[] { "-movflags", "+faststart", "-threads", threads, outVideo });
+                bool timedOut;
+                bool ok = RunFfmpeg(job, args, ffTimeoutMs, out timedOut, jobDir);
+                if (ok && File.Exists(outVideo) && new FileInfo(outVideo).Length > 0)
+                {
+                    try { File.Delete(videoPath); } catch { }
+                    return outVideo;
+                }
+                try { if (File.Exists(outVideo)) File.Delete(outVideo); } catch { }
+                if (timedOut) break;
             }
-            try { if (File.Exists(outVideo)) File.Delete(outVideo); } catch { }
             return videoPath;
         }
     }

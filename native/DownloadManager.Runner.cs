@@ -38,6 +38,7 @@ namespace HizliIndirici
                 string expectedExt = isAudio ? ".mp3" : (isGif ? ".gif" : (isSrt ? ".srt" : ".mp4"));
                 double gifSectionOffset = 0.0;
                 bool usedGifSection = false;
+                bool usedMediaSection = false;
                 string resultFile = null;
 
                 if (job.Platform == "Blerp")
@@ -94,6 +95,8 @@ namespace HizliIndirici
                 {
                     args.Add("--write-subs");
                     args.Add("--write-auto-subs");
+                    args.Add("--sleep-subtitles");
+                    args.Add("2");
                     args.Add("--sub-format");
                     args.Add("srt/vtt/best");
                     args.Add("--convert-subs");
@@ -150,7 +153,6 @@ namespace HizliIndirici
                     args.Add("1");
                 }
 
-                bool usedMediaSection = false;
                 if (isGif && job.Platform == "YouTube" && job.ClipStart.HasValue && job.ClipStart.Value >= 3.0)
                 {
                     double dur = Math.Min(job.ClipDuration ?? AppConfig.MaxGifDurationSeconds, AppConfig.MaxGifDurationSeconds);
@@ -550,7 +552,36 @@ namespace HizliIndirici
                     {
                         errMsg = errorOnlyLines.Count > 0 ? string.Join("\n", errorOnlyLines) : string.Join("\n", errLines);
                     }
-                    throw new InvalidOperationException(errMsg.Trim());
+                    bool subRateLimited = !isSrt && wantsSubs && (
+                        errMsg.IndexOf("429", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        errMsg.IndexOf("timedtext", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        errMsg.IndexOf("subtitle", StringComparison.OrdinalIgnoreCase) >= 0);
+                    bool recovered = false;
+                    if (subRateLimited && !job.CancelRequested)
+                    {
+                        List<string> retryArgs = new List<string>();
+                        HashSet<string> skipFlagOnly = new HashSet<string>(StringComparer.Ordinal) { "--write-subs", "--write-auto-subs", "--embed-subs" };
+                        HashSet<string> skipFlagWithVal = new HashSet<string>(StringComparer.Ordinal) { "--sleep-subtitles", "--sub-format", "--convert-subs", "--sub-langs" };
+                        for (int ai = 0; ai < args.Count; ai++)
+                        {
+                            if (skipFlagOnly.Contains(args[ai])) continue;
+                            if (skipFlagWithVal.Contains(args[ai])) { ai++; continue; }
+                            retryArgs.Add(args[ai]);
+                        }
+                        int retryExit;
+                        string rOut, rErr;
+                        if (RunProcessWithTimeout(ytdlp, JoinArgs(retryArgs), 600000, out retryExit, out rOut, out rErr,
+                            delegate(Process p) { TrackChild(p); lock (_lock) { job.RunningProcess = p; } },
+                            delegate(Process p) { lock (_lock) { if (job.RunningProcess == p) job.RunningProcess = null; } UntrackChild(p); }) && retryExit == 0)
+                        {
+                            recovered = true;
+                            subMode = "off";
+                        }
+                    }
+                    if (!recovered)
+                    {
+                        throw new InvalidOperationException(errMsg.Trim());
+                    }
                 }
 
                 string[] allFiles = Directory.GetFiles(jobDir);
@@ -595,7 +626,8 @@ namespace HizliIndirici
                             if (job.CancelRequested) throw new InvalidOperationException("__HI_CANCELLED__");
                             job.Status = "processing"; job.Progress = 99.0; job.Speed = ""; job.Eta = ""; job.UpdatedAt = DateTime.UtcNow;
                         }
-                        resultFile = BurnSubtitlesIfNeeded(job, resultFile, srtCandidate, jobDir);
+                        double clipOffset = usedMediaSection && job.ClipStart.HasValue ? Math.Max(0.0, job.ClipStart.Value) : 0.0;
+                        resultFile = BurnSubtitlesIfNeeded(job, resultFile, srtCandidate, jobDir, clipOffset);
                     }
                 }
 

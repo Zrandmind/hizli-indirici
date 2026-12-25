@@ -120,7 +120,16 @@ namespace HizliIndirici
                     ? userAgent
                     : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-                HttpWebResponse resp = (HttpWebResponse)req.GetResponse();
+                HttpWebResponse resp;
+                try
+                {
+                    resp = (HttpWebResponse)req.GetResponse();
+                }
+                catch (WebException wex)
+                {
+                    if (wex.Response != null) { try { wex.Response.Close(); } catch { } }
+                    throw;
+                }
                 int code = (int)resp.StatusCode;
                 if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308)
                 {
