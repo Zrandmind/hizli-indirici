@@ -28,8 +28,5 @@ Chrome, Edge, Brave, Opera, Opera GX, Vivaldi, Helium, Arc, Yandex, Thorium ve F
 ## Geliştirici: Yeniden Derleme
 ```powershell
 python scripts/build_exe.py
-python -m unittest tests/test_exe_e2e.py -v
+python -m unittest discover -s tests -p "test_*.py" -v
 ```
-
-## Kod İmzalama (Code Signing)
-Bu proje açık kaynak (MIT) olup, Windows sürüm ikili dosyalarının (`HizliIndirici.exe`) GitHub Actions üzerinden derlenip imzalanması için [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) politikasını takip eder. Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).

@@ -1,4 +1,4 @@
-name: Build, Test & Sign Release
+name: Build & Test
 
 on:
   push:
@@ -12,10 +12,8 @@ permissions:
   contents: read
 
 jobs:
-  build-and-sign:
+  build-and-test:
     runs-on: windows-latest
-    permissions:
-      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -36,7 +34,7 @@ jobs:
             exit 1
           }
 
-      - name: Build HizliIndirici.exe
+      - name: Build HizliIndirici.exe & Firefox XPI
         shell: pwsh
         run: python scripts/build_exe.py
 
@@ -48,75 +46,15 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
-      - name: Run E2E test suite
+      - name: Run E2E and stress test suite
         shell: pwsh
         run: python -m unittest discover -s tests -p "test_*.py" -v
 
-      - name: Upload unsigned artifact
-        id: upload-unsigned
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: HizliIndirici-unsigned
-          path: HizliIndirici.exe
+          name: HizliIndirici-build
+          path: |
+            HizliIndirici.exe
+            HizliIndirici-firefox.xpi
           if-no-files-found: error
-
-      - name: Sign HizliIndirici.exe via SignPath
-        if: startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != ''
-        uses: signpath/github-action-submit-signing-request@v3
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: hizli-indirici
-          signing-policy-slug: release-signing
-          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
-          wait-for-completion: true
-          output-artifact-directory: signed-output
-
-      - name: Unpack and verify Authenticode signature
-        if: startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != ''
-        shell: pwsh
-        run: |
-          $exePath = "signed-output\HizliIndirici.exe"
-          if (-not (Test-Path $exePath)) {
-            $zip = Get-ChildItem -Path signed-output -Filter *.zip | Select-Object -First 1
-            if ($zip) {
-              Expand-Archive -Path $zip.FullName -DestinationPath signed-output -Force
-            }
-          }
-          if (-not (Test-Path $exePath)) {
-            Get-ChildItem -Path signed-output -Recurse | Format-Table FullName, Length
-            Write-Error "Signed HizliIndirici.exe not found in signed-output"
-            exit 1
-          }
-          $sig = Get-AuthenticodeSignature -FilePath $exePath
-          Write-Host "Signature status: $($sig.Status)"
-          if ($sig.Status -ne "Valid") {
-            Write-Error "Expected Valid Authenticode signature, got: $($sig.Status)"
-            exit 1
-          }
-
-      - name: Upload signed artifact
-        if: startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: HizliIndirici-signed
-          path: signed-output/HizliIndirici.exe
-          if-no-files-found: error
-
-      - name: Publish signed EXE to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: pwsh
-        run: |
-          $tag = "${{ github.ref_name }}"
-          $viewOut = gh release view $tag 2>&1
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag "signed-output\HizliIndirici.exe" --clobber
-          } elseif ($viewOut -match "release not found") {
-            gh release create $tag "signed-output\HizliIndirici.exe" --title "Hizli Indirici $tag" --generate-notes
-          } else {
-            Write-Error "gh release view failed: $viewOut"
-            exit 1
-          }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
