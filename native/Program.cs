@@ -124,7 +124,6 @@ namespace HizliIndirici
             {
                 string pending = AppConfig.PendingUpdateExePath;
                 string selfPath = Path.GetFullPath(System.Reflection.Assembly.GetExecutingAssembly().Location);
-                InstallerAndUpdater.RemoveZoneIdentifier(selfPath);
                 if (File.Exists(pending) && !string.Equals(selfPath, Path.GetFullPath(pending), StringComparison.OrdinalIgnoreCase))
                 {
                     File.Delete(pending);
@@ -300,10 +299,6 @@ namespace HizliIndirici
             {
                 string summary;
                 bool ok = InstallerAndUpdater.UninstallAll(out summary);
-                if (ok && InstallerAndUpdater.IsRunningInsideInstallDir())
-                {
-                    InstallerAndUpdater.ScheduleSelfDeleteAfterExit();
-                }
                 return ok ? 0 : 1;
             }
 

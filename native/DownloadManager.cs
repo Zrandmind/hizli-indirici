@@ -89,20 +89,8 @@ namespace HizliIndirici
             try
             {
                 if (p.HasExited) return;
-                int pid = p.Id;
-                try
-                {
-                    string taskkill = Path.Combine(Environment.SystemDirectory, "taskkill.exe");
-                    ProcessStartInfo psi = new ProcessStartInfo(taskkill, string.Format("/PID {0} /T /F", pid));
-                    psi.UseShellExecute = false;
-                    psi.CreateNoWindow = true;
-                    using (Process tk = Process.Start(psi))
-                    {
-                        if (tk != null) tk.WaitForExit(2500);
-                    }
-                }
-                catch { }
-                try { if (!p.HasExited) p.Kill(); } catch { }
+                p.Kill();
+                p.WaitForExit(1500);
             }
             catch { }
         }

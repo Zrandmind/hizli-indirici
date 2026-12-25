@@ -587,7 +587,6 @@ namespace HizliIndirici
                     MessageBox.Show(this, summary, "H\u0131zl\u0131 \u0130ndirici", MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
                     if (ok && selfInside)
                     {
-                        InstallerAndUpdater.ScheduleSelfDeleteAfterExit();
                         Application.Exit();
                     }
                 });

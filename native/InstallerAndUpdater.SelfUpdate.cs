@@ -56,7 +56,6 @@ namespace HizliIndirici
                     if (stagedExe != null && File.Exists(stagedExe)) try { File.Delete(stagedExe); } catch { }
                 }
             }
-            RemoveZoneIdentifier(installedPath);
 
             if (progress != null) progress("Eklenti dosyalar\u0131 g\u00fcncelleniyor...", 18);
             ExtractEmbeddedExtension(delegate(string m) { if (progress != null) progress(m, 20); });
@@ -331,7 +330,6 @@ namespace HizliIndirici
                         return false;
                     }
                 }
-                RemoveZoneIdentifier(targetExe);
 
                 ExtractEmbeddedExtension(null);
                 RegisterAutostart(targetExe);
@@ -354,24 +352,6 @@ namespace HizliIndirici
             string selfPath = Path.GetFullPath(Assembly.GetExecutingAssembly().Location);
             string installRoot = Path.GetFullPath(AppConfig.InstallDir);
             return selfPath.StartsWith(installRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-        }
-
-        public static void ScheduleSelfDeleteAfterExit()
-        {
-            try
-            {
-                string installRoot = Path.GetFullPath(AppConfig.InstallDir);
-                string cmdExe = Path.Combine(Environment.SystemDirectory, "cmd.exe");
-                ProcessStartInfo psi = new ProcessStartInfo(
-                    cmdExe,
-                    "/d /v:off /c for /l %i in (1,1,15) do (ping -n 2 127.0.0.1 >nul & rmdir /s /q \"%HI_DEL_DIR%\" 2>nul & if not exist \"%HI_DEL_DIR%\" exit /b 0)");
-                psi.UseShellExecute = false;
-                psi.CreateNoWindow = true;
-                psi.WorkingDirectory = Path.GetTempPath();
-                psi.EnvironmentVariables["HI_DEL_DIR"] = installRoot;
-                using (Process p = Process.Start(psi)) { }
-            }
-            catch { }
         }
 
         public static bool UninstallAll(out string summary)

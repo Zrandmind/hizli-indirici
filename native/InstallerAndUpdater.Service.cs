@@ -139,20 +139,6 @@ namespace HizliIndirici
         private static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, int dwProcessId);
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool DeleteFileW(string lpFileName);
-
-        public static void RemoveZoneIdentifier(string filePath)
-        {
-            if (string.IsNullOrEmpty(filePath)) return;
-            try
-            {
-                DeleteFileW(filePath + ":Zone.Identifier");
-            }
-            catch { }
-        }
-
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool QueryFullProcessImageNameW(IntPtr hProcess, uint dwFlags, StringBuilder lpExeName, ref uint lpdwSize);
 
         [DllImport("kernel32.dll", SetLastError = true)]
@@ -242,27 +228,10 @@ namespace HizliIndirici
             if (!IsOwnServicePid(pid)) return;
             try
             {
-                bool killed = false;
-                try
+                using (Process proc = Process.GetProcessById(pid))
                 {
-                    using (Process proc = Process.GetProcessById(pid))
-                    {
-                        proc.Kill();
-                        proc.WaitForExit(4000);
-                        killed = true;
-                    }
-                }
-                catch { }
-                if (!killed)
-                {
-                    string taskkill = Path.Combine(Environment.SystemDirectory, "taskkill.exe");
-                    ProcessStartInfo psi = new ProcessStartInfo(taskkill, string.Format("/PID {0} /F", pid));
-                    psi.UseShellExecute = false;
-                    psi.CreateNoWindow = true;
-                    using (Process p = Process.Start(psi))
-                    {
-                        if (p != null) p.WaitForExit(6000);
-                    }
+                    proc.Kill();
+                    proc.WaitForExit(4000);
                 }
                 DateTime deadline = DateTime.UtcNow.AddSeconds(3.0);
                 while (DateTime.UtcNow < deadline && IsServiceHealthy(400))
