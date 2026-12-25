@@ -54,11 +54,17 @@ namespace HizliIndirici
             catch { }
         }
 
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetHandleInformation(IntPtr hObject, uint dwMask, uint dwFlags);
+
+        private const uint HANDLE_FLAG_INHERIT = 0x00000001;
+
         public bool TryBind()
         {
             try
             {
                 _listener = new TcpListener(IPAddress.Loopback, AppConfig.Port);
+                try { SetHandleInformation(_listener.Server.Handle, HANDLE_FLAG_INHERIT, 0); } catch { }
                 _listener.Server.ExclusiveAddressUse = true;
                 _listener.Start(32);
                 _running = true;
@@ -97,6 +103,7 @@ namespace HizliIndirici
                 try
                 {
                     TcpClient client = _listener.AcceptTcpClient();
+                    try { SetHandleInformation(client.Client.Handle, HANDLE_FLAG_INHERIT, 0); } catch { }
                     if (!_clientSlots.Wait(0))
                     {
                         try { client.Close(); } catch { }

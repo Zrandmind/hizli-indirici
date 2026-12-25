@@ -248,8 +248,8 @@ namespace HizliIndirici
                     ? "--apply-update"
                     : string.Format("--port {0} --apply-update", AppConfig.Port);
                 ProcessStartInfo psi = new ProcessStartInfo(pending, updArgs);
-                psi.UseShellExecute = false;
-                psi.CreateNoWindow = true;
+                psi.UseShellExecute = true;
+                psi.WindowStyle = ProcessWindowStyle.Hidden;
                 psi.WorkingDirectory = AppConfig.InstallDir;
                 using (Process p = Process.Start(psi)) { }
 
