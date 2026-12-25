@@ -1,4 +1,4 @@
-# Hızlı İndirici (`v2.4.4`)
+# Hızlı İndirici (`v2.4.5`)
 
 YouTube, X, Instagram, TikTok ve Blerp'ten video/ses indirmek için bir tarayıcı eklentisi. İçeriğin üstündeki butona basıyorsun, MP3, MP4 ya da GIF olarak iniyor.
 

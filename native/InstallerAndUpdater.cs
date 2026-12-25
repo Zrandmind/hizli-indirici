@@ -289,6 +289,22 @@ namespace HizliIndirici
         private static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, int dwProcessId);
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool DeleteFileW(string lpFileName);
+
+        public static void RemoveZoneIdentifier(string filePath)
+        {
+            if (string.IsNullOrEmpty(filePath)) return;
+            try
+            {
+                // Strip browser Mark-of-the-Web (Zone.Identifier ADS) so Windows doesn't show
+                // "Open File - Security Warning" on every startup for the installed EXE.
+                DeleteFileW(filePath + ":Zone.Identifier");
+            }
+            catch { }
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool QueryFullProcessImageNameW(IntPtr hProcess, uint dwFlags, StringBuilder lpExeName, ref uint lpdwSize);
 
         [DllImport("kernel32.dll", SetLastError = true)]
@@ -977,6 +993,7 @@ namespace HizliIndirici
                     if (stagedExe != null && File.Exists(stagedExe)) try { File.Delete(stagedExe); } catch { }
                 }
             }
+            RemoveZoneIdentifier(installedPath);
 
             if (progress != null) progress("Eklenti dosyalar\u0131 g\u00fcncelleniyor...", 18);
             ExtractEmbeddedExtension(delegate(string m) { if (progress != null) progress(m, 20); });
@@ -1267,6 +1284,7 @@ namespace HizliIndirici
                     }
                     if (!copied) return false;
                 }
+                RemoveZoneIdentifier(targetExe);
 
                 ExtractEmbeddedExtension(null);
                 RegisterAutostart(targetExe);
