@@ -14,7 +14,7 @@ namespace HizliIndirici
         public ServiceUiHost()
         {
             _invoker = new Control();
-            IntPtr ignored = _invoker.Handle; // Create lightweight message-only HWND on Main [STAThread]
+            IntPtr ignored = _invoker.Handle;
         }
 
         public T InvokeSync<T>(Func<T> func)
@@ -64,14 +64,12 @@ namespace HizliIndirici
 
         private static void OptOutWindowsRestart()
         {
-            // Prevent Windows 10/11 "Automatically save my restartable apps" from relaunching
-            // HizliIndirici.exe WITHOUT --service (opening ControlForm) on next sign-in.
             try { UnregisterApplicationRestart(); } catch { }
         }
 
         private static void EnableHighDpi()
         {
-            try { SetProcessDpiAwareness(2); } // PerMonitor
+            try { SetProcessDpiAwareness(2); }
             catch
             {
                 try { SetProcessDpiAwareness(1); }
@@ -131,10 +129,14 @@ namespace HizliIndirici
                 {
                     File.Delete(pending);
                 }
+                string oldExe = AppConfig.InstalledExePath + ".old";
+                if (File.Exists(oldExe))
+                {
+                    try { File.Delete(oldExe); } catch { }
+                }
             }
             catch { }
 
-            // Enable modern Windows visual styles on the SAME Main [STAThread] that pumps messages & opens SaveFileDialog
             try
             {
                 Application.EnableVisualStyles();
@@ -155,8 +157,6 @@ namespace HizliIndirici
                     uiHost.RequestExit();
                 });
 
-                // Exclusive bind FIRST before touching logs, temp folders, or accepting requests!
-                // Retry briefly (up to ~2s) so self-update never races the exiting old service's socket release.
                 bool bound = false;
                 for (int attempt = 0; attempt < 8; attempt++)
                 {
@@ -173,7 +173,6 @@ namespace HizliIndirici
                     return 0;
                 }
 
-                // Wipe any leftover cookies.txt from crashed runs before deleting job_* dirs (BEFORE StartAccepting!)
                 try
                 {
                     foreach (string dir in Directory.GetDirectories(AppConfig.TempDir, "job_*"))
@@ -188,7 +187,6 @@ namespace HizliIndirici
                 server.StartAccepting();
                 ServiceLogger.Write(string.Format("Hizli Indirici v{0} servisi baslatildi (http://{1}:{2})", AppConfig.AppVersion, AppConfig.Host, AppConfig.Port));
 
-                // Warm yt-dlp version cache asynchronously so /api/health returns in ~2ms
                 Thread warm = new Thread(delegate() { manager.GetYtDlpVersion(true); });
                 warm.IsBackground = true;
                 warm.Start();
@@ -206,7 +204,6 @@ namespace HizliIndirici
 
                 try
                 {
-                    // Run real Win32 STA message pump on Main (0% idle CPU, zero WinForms/COM SaveFileDialog deadlocks!)
                     Application.Run(uiHost);
                 }
                 finally

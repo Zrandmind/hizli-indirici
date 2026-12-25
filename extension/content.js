@@ -74,7 +74,7 @@
   ];
 
   const ACTIVE_STATUSES = new Set(["queued", "downloading", "processing", "needs_cookies", "ready"]);
-  const RING_CIRCUMFERENCE = 141.37; // 2 * PI * 22.5
+  const RING_CIRCUMFERENCE = 141.37;
   const DONE_DISPLAY_MS = 4500;
 
   function isHost(host, domain) {
@@ -124,14 +124,13 @@
   let syncPokeTimer = null;
   let doneRevertTimer = null;
 
-  // Map video -> injected button & button -> latest live video so React recycling never binds stale detached videos!
   const videoButtons = new WeakMap();
   const buttonLiveVideo = new WeakMap();
   const smallLoadedVideos = new WeakSet();
-  const trackedButtons = new Set(); // { el, kind, getUrl }
-  const optimisticStates = new Map(); // mediaKey -> { state, label, ts }
-  const seenActiveJobIds = new Set(); // jobs observed active during this page lifecycle
-  const terminalDisplayUntil = new Map(); // jobId -> expiry timestamp (ms)
+  const trackedButtons = new Set();
+  const optimisticStates = new Map();
+  const seenActiveJobIds = new Set();
+  const terminalDisplayUntil = new Map();
 
   function extractMediaKey(rawUrl) {
     if (!rawUrl) return "";
@@ -498,7 +497,6 @@
             ingestJobs(res.jobs);
           }
         } catch {
-          // Ignore
         }
       } else {
         refreshAllButtons();
@@ -550,7 +548,6 @@
       }
     }
 
-    // Prevent unbounded memory growth across long sessions
     if (seenActiveJobIds.size > 120) {
       const liveIds = new Set(lastJobs.map((j) => j.id));
       for (const id of seenActiveJobIds) {
@@ -574,7 +571,6 @@
     shadowHost = document.createElement("div");
     shadowHost.id = "hi-shadow-host";
     shadowHost.style.cssText = "all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647;";
-    // Closed shadow root isolates UI controls from untrusted MAIN-world page scripts
     shadowRoot = shadowHost.attachShadow({ mode: "closed" });
 
     const style = document.createElement("style");
@@ -1204,7 +1200,6 @@
     const flipLeft = spaceRight < 176 && spaceLeft > spaceRight;
     menuEl.classList.toggle("flip-left", flipLeft);
 
-    // Dynamically orient each submenu upward or downward so it NEVER clips off viewport top/bottom!
     const groups = menuEl.querySelectorAll(".menu-group");
     for (const grp of groups) {
       const sub = grp.querySelector(".submenu");
@@ -1278,7 +1273,6 @@
       } else if (res.job) {
         seenActiveJobIds.add(res.job.id);
         if (key) optimisticStates.delete(key);
-        // Merge immediately so the button starts animating with zero delay
         const others = lastJobs.filter((j) => j.id !== res.job.id);
         ingestJobs([res.job, ...others]);
       }
@@ -1509,7 +1503,6 @@
   function updateFloatingVisibility() {
     if (!floatingEl) return;
     const inFullscreen = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-    // Only show floating pill as an unobtrusive fallback when NOT fullscreen and NO native platform button is visible!
     const shouldShow = !inFullscreen && showFloating && isVideoPageForFloatingFallback() && !hasVisibleNativeButton();
     floatingEl.style.display = shouldShow ? "inline-flex" : "none";
   }
@@ -1527,7 +1520,6 @@
   function injectYouTubeWatchButton() {
     const p = location.pathname;
     if (p !== "/watch" && !p.startsWith("/live/")) {
-      // Remove any leftover watch buttons when on home/shorts/channel
       for (const stale of document.querySelectorAll(".hi-yt-btn, .hi-inline-btn")) {
         stale.remove();
       }
@@ -1535,7 +1527,6 @@
       return;
     }
 
-    // Find the single currently visible ytd-watch-metadata action bar
     const watchMeta = Array.from(document.querySelectorAll("ytd-watch-metadata")).find(
       (el) => el.offsetParent !== null && el.getBoundingClientRect().width > 0
     );
@@ -1546,14 +1537,12 @@
         (el) => el.offsetParent !== null
       );
 
-    // Wait until Like / Share buttons have hydrated so we NEVER land between Like and Share
     if (!topLevel || topLevel.offsetParent === null || !topLevel.querySelector("button")) return;
 
     const menuRenderer = topLevel.parentElement;
     const useSiblingSlot = Boolean(menuRenderer && menuRenderer.tagName === "YTD-MENU-RENDERER");
     const targetParent = useSiblingSlot ? menuRenderer : topLevel;
 
-    // Global strict deduplication: destroy ANY duplicate or stale pre-reload button anywhere in the DOM!
     for (const node of document.querySelectorAll(".hi-yt-btn, .hi-inline-btn")) {
       if (node !== ytInlineBtn) node.remove();
     }
@@ -1562,7 +1551,6 @@
       if (ytInlineBtn.parentElement === targetParent && ytInlineBtn.offsetParent !== null) {
         return;
       }
-      // Move existing button into the clean post-Share slot (preserves CSS animation!)
       if (useSiblingSlot) {
         targetParent.insertBefore(ytInlineBtn, topLevel.nextSibling);
       } else {
@@ -1623,7 +1611,6 @@
     }
     if (!actionBar || !isVisiblyRendered(actionBar)) return null;
 
-    // Unwrap single inner flex-column container inside reel-action-bar-view-model if present
     let rail = actionBar;
     if (rail.children.length === 1 && rail.firstElementChild?.children?.length >= 2) {
       rail = rail.firstElementChild;
@@ -1661,7 +1648,6 @@
       openMenu(btn, { url: location.href, title: getCleanTitle(), videoEl: shortVideo });
     });
 
-    // Place prominently right after Share / Comments / Like (never buried at bottom below sound thumbnail!)
     const anchorTarget =
       rail.querySelector("share-button-view-model, #share-button") ||
       rail.querySelector("comments-button-view-model, #comments-button") ||
@@ -1673,7 +1659,6 @@
     } else {
       rail.appendChild(btn);
     }
-    // Only animate active Short renderer so preloaded offscreen slides never show active Short's progress
     registerButton(btn, "yt-short", () =>
       !reelHost || reelHost.hasAttribute("is-active") || isInViewport(btn) ? location.href : ""
     );
@@ -1763,7 +1748,6 @@
       if (sec.closest("header") || sec.closest("form") || sec.offsetParent === null) continue;
       const svgs = sec.querySelectorAll("svg");
       if (svgs.length < 3 || svgs.length > 10) continue;
-      // Pick the horizontal action row inside the section (contains Like, Comment, Share, Save)
       const directRow = Array.from(sec.children).find((c) => {
         const cs = getComputedStyle(c);
         return cs.display.includes("flex") && cs.flexDirection !== "column" && c.querySelectorAll("svg").length >= 3;
@@ -1874,7 +1858,6 @@
     return parts.join(" ").toLowerCase();
   }
 
-  // Avoid trailing \b because Turkish letters like 'ş' in "Paylaş" are non-ASCII (\W) in JS regex!
   const IG_ACTION_RX = /(?:^|[\s\-_/])(like|unlike|comment|share|send|save|remove|beğen|yorum|paylaş|gönder|kaydet)/i;
   const IG_SHARE_RX = /(?:^|[\s\-_/])(share|send|paylaş|gönder)/i;
   const IG_COMMENT_RX = /(?:^|[\s\-_/])(comment|yorum)/i;
@@ -1976,7 +1959,6 @@
       return el.closest("svg") || el;
     };
 
-    // Pass 1: Semantic direct discovery (YouTube Shorts formula: find Like / Comment / Share controls directly!)
     const semRaw = [];
     const semSelector = opts.dataE2eSel
       ? `${opts.dataE2eSel}, svg[aria-label], svg title, button[aria-label], div[role="button"][aria-label], span[role="button"][aria-label]`
@@ -2005,7 +1987,6 @@
     let controls = deduplicateControls(semRaw);
     let usedSemantic = controls.length >= 2;
 
-    // Pass 2: Pure geometric right-side vertical icon column clustering (resilient to any language or attribute change!)
     if (!usedSemantic) {
       const geoRaw = [];
       for (const el of searchRoot.querySelectorAll('button, div[role="button"], span[role="button"], a')) {
@@ -2057,7 +2038,6 @@
     const minNeeded = usedSemantic ? 2 : 3;
     if (controls.length < minNeeded) return null;
 
-    // Pass 3: Walk up from controls (never choosing a button or any ancestor containing <video>) to find tightest vertical rail
     const railChildren = new Map();
     const railDepth = new Map();
     const railSemantic = new Map();
@@ -2109,7 +2089,6 @@
     }
     if (!bestRail) return null;
 
-    // Pass 4: Place cleanly right after Share (or Comment / Like) inside the vertical column — identical to YouTube Shorts!
     const inRail = controls.filter((c) => bestRail.contains(c));
     const anchorCtrl =
       inRail.find((c) => opts.shareRx.test(getActionLabelText(c))) ||
@@ -2147,7 +2126,6 @@
     for (const video of document.querySelectorAll("video")) {
       if (!isReadyVideo(video, true)) continue;
 
-      // 1. Reels right-side Like / Comment / Share vertical action column (YouTube Shorts formula — checked FIRST!)
       const reelsRail = findInstagramReelsActionRail(video);
       if (reelsRail) {
         const { rail, anchorChild, isReversed } = reelsRail;
@@ -2186,7 +2164,6 @@
         continue;
       }
 
-      // 2. Feed / single-post / modal horizontal action bar (article OR role="dialog")
       const barHost = video.closest("article") || video.closest('[role="dialog"]');
       if (barHost) {
         const existingBar = barHost.querySelector(".hi-ig-bar");
@@ -2231,7 +2208,6 @@
         }
       }
 
-      // 3. Fallback (Stories / unmatched cards): wait for hydration on Reels feed so no ugly flash occurs over video
       if (!videoButtons.get(video)?.isConnected && canMountFallbackOverlay(video, isReelsPage)) {
         mountDiscreetOverlayButton(video, "hi-ig-overlay", (v) => resolveInstagramContext(v, null));
       }
@@ -2258,7 +2234,6 @@
       }
     }
 
-    // Start STRICTLY above the <button> so we NEVER treat TikTok's own button (icon + count) as the bar!
     const anchorBtn = anchorHook.closest('button, [role="button"]') || anchorHook;
     let rail = anchorBtn.parentElement;
     for (let up = 0; up < 8 && rail && rail !== document.body && rail.tagName !== "MAIN"; up++) {
@@ -2285,7 +2260,6 @@
   }
 
   function findTikTokActionRail(video) {
-    // 1. Primary: Unified YouTube-Shorts-formula right-side vertical Like/Comment/Favorites/Share rail
     const verticalRail = findRightSideVerticalRailForVideo(video, {
       dataE2eSel: TT_ACTION_SEL,
       dataE2eRx: /(like|comment|share|undefined)-(icon|count)/i,
@@ -2296,7 +2270,6 @@
     });
     if (verticalRail) return verticalRail;
 
-    // 2. Split-pane /@user/video/<id> browse view horizontal bar beside comments
     if (/\/video\/\d+/.test(location.pathname)) {
       return findTikTokHorizontalBrowseBar(video);
     }
@@ -2375,8 +2348,8 @@
   /* ==========================================================================
      BLERP.COM
      ========================================================================== */
-  const blerpAudioCache = new Map(); // biteId -> cdn audio url
-  const blerpBtnTarget = new WeakMap(); // btn -> resolved url
+  const blerpAudioCache = new Map();
+  const blerpBtnTarget = new WeakMap();
   let blerpProbeSeq = 0;
 
   function probeBlerpCard(cardEl) {
@@ -2621,7 +2594,6 @@
   }
 
   function injectBlerpButtons() {
-    // 1. Storefront / soundboard tile cards (/x/jahrein etc.)
     const tiles = document.querySelectorAll("[data-tile-layout]");
     for (const tile of tiles) {
       if (!isVisiblyRendered(tile)) continue;
@@ -2629,7 +2601,6 @@
       mountBlerpButton(tile, mediaBox, false);
     }
 
-    // 2. Discovery / Similar Blerps / Search / Collection cards
     const discCards = document.querySelectorAll("[data-discoverystate]");
     for (const card of discCards) {
       if (!isVisiblyRendered(card) || card.querySelector(".hi-blerp-btn")) continue;
@@ -2637,7 +2608,6 @@
       mountBlerpButton(card, mediaBox, false);
     }
 
-    // 3. Any other card or /soundbites/<id> hero containing a Blerp play button
     const isSoundbitePage = /^\/soundbites\/[^/?#]+/i.test(location.pathname || "");
     const playBtns = document.querySelectorAll("button.blerp-playbutton");
     for (const pb of playBtns) {
@@ -2718,7 +2688,6 @@
     }, 340);
   }
 
-  // Capture-phase pointerdown closes menu even when clicking YouTube/X/IG/TikTok video players that stopPropagation()
   document.addEventListener(
     "pointerdown",
     (e) => {
@@ -2740,7 +2709,6 @@
     if (e.key === "Escape") closeMenu();
   });
 
-  // Only close on main document scroll; also rescan Shorts / Reels / TikTok feeds on inner scroll!
   window.addEventListener(
     "scroll",
     (e) => {
@@ -2785,7 +2753,6 @@
   window.addEventListener("popstate", () => scheduleScan(true));
   window.addEventListener("yt-navigate-finish", () => scheduleScan(true));
 
-  // Keep dark/light theme synced when user toggles site appearance
   if (SITE === "youtube") {
     const themeObs = new MutationObserver(() => refreshAllButtons());
     themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["dark"] });
@@ -2923,7 +2890,6 @@
         ingestJobs(jobsRes.jobs, true);
       }
     } catch {
-      // Ignore on initial boot
     }
     scheduleScan(true);
   })();

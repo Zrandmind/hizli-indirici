@@ -32,7 +32,7 @@ def _get_dotnet_local_appdata() -> str:
     return os.environ.get("LOCALAPPDATA", "")
 
 PORT = 17899
-EXPECTED_VERSION = "2.4.6"
+EXPECTED_VERSION = "2.4.7"
 ALLOWED_EXTENSION_ID = "oegdipinjjlamaaefnaiinbdbdiiieoo"
 ALLOWED_ORIGIN = f"chrome-extension://{ALLOWED_EXTENSION_ID}"
 ROGUE_EXT_ORIGIN = "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -650,7 +650,7 @@ vm.runInContext(src, sandbox);
         with open(os.path.join(EXT_DIR, "content.css"), encoding="utf-8") as fh:
             content_css = fh.read()
         self.assertNotIn("backdrop-filter", content_css)
-        with open(os.path.join(ROOT, "native", "ControlForm.cs"), encoding="utf-8") as fh:
+        with open(os.path.join(ROOT, "native", "UiControls.cs"), encoding="utf-8") as fh:
             ctrl_cs = fh.read()
         self.assertIn("TextFormatFlags.NoPrefix", ctrl_cs)
 

@@ -5,7 +5,7 @@ const PING_RETRY_ALARM = "hizli-indirici-ping-retry";
 const MAX_CONSECUTIVE_POLL_FAILS = 4;
 
 const DEFAULT_SETTINGS = {
-  saveMode: "ask_now", // "ask_now" | "ask_browser" | "direct_downloads"
+  saveMode: "ask_now",
   audioBitrate: "320",
   showFloatingButton: true,
   discordLimit: false,
@@ -45,7 +45,6 @@ let lastPollOnline = true;
 let lastJobsSnapshot = [];
 let lastBroadcastSig = "";
 
-// Passive stream capture strictly scoped to watchseries.bar tabs (zero overhead on all other sites)
 const SNIFF_HOSTS = ["watchseries.bar"];
 const snifferTabIds = new Set();
 const capturedStreamsByTab = new Map();
@@ -250,7 +249,6 @@ async function broadcastJobsToTabs(jobs, force = false) {
       }
     }
   } catch {
-    // Ignore when no matching tabs or test sandbox
   }
 }
 
@@ -417,7 +415,6 @@ async function notifyUser(title, message, uniqueKey = "") {
       message,
     });
   } catch {
-    // Ignore if notifications disabled by OS/browser
   }
 }
 
@@ -430,7 +427,6 @@ async function sendTabToast(tabId, message, type = "info") {
       type,
     });
   } catch {
-    // Content script may not be loaded on this tab
   }
 }
 
@@ -594,7 +590,6 @@ async function setupContextMenus() {
       );
     }
   } catch {
-    // Ignore benign startup race
   }
 }
 
@@ -610,7 +605,6 @@ async function fetchAndUploadBlerpBlob(rawUrl, tabId) {
   let bytes = null;
   let contentType = "application/octet-stream";
 
-  // 1. Prefer fetching inside the active blerp.com tab (matches exact Referer/Origin/TLS/cookies)
   if (typeof tabId === "number" && tabId >= 0 && chrome.tabs?.sendMessage) {
     try {
       const tabRes = await chrome.tabs.sendMessage(tabId, { action: "fetchBlerpBytes", url: rawUrl });
@@ -621,7 +615,6 @@ async function fetchAndUploadBlerpBlob(rawUrl, tabId) {
     } catch {}
   }
 
-  // 2. Fallback to extension service worker fetch (Chrome TLS + host_permissions)
   if (!bytes) {
     try {
       const ctrl = new AbortController();
@@ -708,7 +701,6 @@ async function startDownload({
     }
   }
 
-  // Keep MV3 Service Worker alive while Windows SaveFileDialog is open (>30s idle guard!)
   let keepAliveTimer = null;
   if (settings.saveMode === "ask_now") {
     keepAliveTimer = setInterval(() => {
@@ -742,7 +734,6 @@ async function startDownload({
     if (!title && resolved.title) title = resolved.title;
     if (!resolvedImageUrl && resolved.imageUrl) resolvedImageUrl = resolved.imageUrl;
 
-    // Fetch Blerp CDN media via Chrome (avoids Cloudflare 403 on native .NET HttpWebRequest)
     if (targetUrl.includes("cdn.blerp.com/")) {
       audioBlobId = await fetchAndUploadBlerpBlob(targetUrl, tabId);
     }
@@ -879,7 +870,6 @@ async function _pollJobsInternal(fromActivePoll = false) {
           body: JSON.stringify({ cookies }),
         });
       } catch {
-        // Backend expires job cleanly if unreachable
       }
       hasActive = true;
     }
@@ -898,7 +888,6 @@ async function _pollJobsInternal(fromActivePoll = false) {
         if (typeof dlId === "number") {
           state.browserDownloads[`dl_${dlId}`] = { jobId: job.id, title: job.filename || job.title };
           state.browserDownloads[`job_${job.id}`] = dlId;
-          // Persist immediately so chrome.downloads.onChanged never races with slow cookie retries later in loop
           await saveTrackedState(state);
         }
       } catch {
@@ -909,7 +898,6 @@ async function _pollJobsInternal(fromActivePoll = false) {
       hasActive = true;
     }
 
-    // For ask_browser mode, chrome.downloads.onChanged notifies ONLY after user actually clicks Save (not prematurely!)
     if (job.status === "completed" && !state.notifiedJobs[job.id]) {
       state.notifiedJobs[job.id] = "completed";
       stateChanged = true;
@@ -982,11 +970,10 @@ async function pingLocalService(scheduleRetryOnFail = false) {
     const res = await apiRequest("/api/ping", { method: "POST", body: "{}", timeoutMs: 3000 });
     if (res.ok) return true;
   } catch {
-    // Ignore
   }
   if (scheduleRetryOnFail) {
     try {
-      await chrome.alarms.create(PING_RETRY_ALARM, { delayInMinutes: 0.17 }); // ~10s retry on boot
+      await chrome.alarms.create(PING_RETRY_ALARM, { delayInMinutes: 0.17 });
     } catch {}
   }
   return false;
@@ -1014,7 +1001,6 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (!String(info.menuItemId).startsWith("hi-fmt-")) return;
   const format = String(info.menuItemId).replace("hi-fmt-", "");
-  // Only treat right-clicked linkUrl as target when it's an actual video URL (not a profile/channel link!)
   const isLinkTarget = Boolean(info.linkUrl && isVideoLinkUrl(info.linkUrl));
   let targetUrl = isLinkTarget ? info.linkUrl : tab?.url || info.pageUrl || "";
   let title = isLinkTarget && info.linkUrl !== tab?.url ? "" : tab?.title || "";
@@ -1032,7 +1018,6 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
         }
       }
     } catch {
-      // Content script unavailable on tab; fall back to tab.url
     }
   }
 
@@ -1072,7 +1057,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             const hasCachedActive = lastJobsSnapshot.some((j) =>
               ["queued", "downloading", "processing", "needs_cookies", "ready"].includes(j.status)
             );
-            // If SW restarted with empty cache, query /api/jobs once (non-alarming) so active downloads stay synced!
             const shouldFetch = Boolean(message.force) || hasCachedActive || lastJobsSnapshot.length === 0;
             const jobs = shouldFetch ? await pollJobsOnce() : lastJobsSnapshot;
             sendResponse({ ok: true, jobs });

@@ -149,7 +149,6 @@
     }
   }
 
-  // Intercept window.fetch for api.blerp.com/graphql and cdn.blerp.com audio
   try {
     const origFetch = window.fetch;
     if (typeof origFetch === "function") {
@@ -178,7 +177,6 @@
     }
   } catch {}
 
-  // Intercept XMLHttpRequest for api.blerp.com/graphql and cdn.blerp.com audio
   try {
     const origOpen = XMLHttpRequest.prototype.open;
     const origSend = XMLHttpRequest.prototype.send;
@@ -299,7 +297,6 @@
       if (m) res.biteId = m[1];
     }
 
-    // Cross-reference with intercepted GraphQL metadata
     if (!res.biteId && res.thumbUuid && biteIdByThumb.has(res.thumbUuid)) {
       res.biteId = biteIdByThumb.get(res.thumbUuid);
     }

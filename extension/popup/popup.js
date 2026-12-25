@@ -551,7 +551,6 @@ async function checkForAppUpdate() {
     const latest = res.data.latest_version || "";
     renderAppUpdateBanner(`Yeni sürüm mevcut (v${latest})`, "Şimdi Güncelle", latest);
   } catch {
-    // Ignore offline/rate-limit errors silently
   }
 }
 
@@ -571,7 +570,6 @@ async function refreshJobs() {
     scheduleNextPoll(jobs);
     return true;
   }
-  // Keep existing rendered jobs during a single transient poll hiccup instead of wiping UI
   if (!serviceOnline) {
     renderJobs([]);
     scheduleNextPoll([]);
@@ -592,7 +590,6 @@ async function loadSettings() {
     discordLimitEl.checked = Boolean(s.discordLimit);
     settingsLoaded = true;
   } catch {
-    // Ignore
   }
 }
 
@@ -600,7 +597,6 @@ async function persistSettings(partial) {
   try {
     await chrome.runtime.sendMessage({ action: "saveSettings", settings: partial });
   } catch {
-    // Ignore
   }
 }
 
@@ -613,7 +609,6 @@ async function resolveActiveVideoContext() {
         return res.context;
       }
     } catch {
-      // Fall back to activeTab info
     }
   }
   return { url: activeTab.url, title: activeTab.title || "", currentTime: 0 };

@@ -35,14 +35,8 @@ EXT_FILES = [
     "popup/popup.js",
 ]
 
-CS_FILES = [
-    "Models.cs",
-    "DownloadManager.cs",
-    "LocalApiServer.cs",
-    "InstallerAndUpdater.cs",
-    "ControlForm.cs",
-    "Program.cs",
-]
+def get_cs_files() -> list[str]:
+    return sorted(f for f in os.listdir(NATIVE_DIR) if f.endswith(".cs"))
 
 
 def build_ico_from_pngs(png_paths: list[tuple[int, str]], ico_path: str) -> None:
@@ -176,7 +170,7 @@ def main() -> int:
             "/reference:System.IO.Compression.FileSystem.dll",
             "/reference:System.Web.Extensions.dll",
             asm_info,
-        ] + [os.path.join(NATIVE_DIR, f) for f in CS_FILES]
+        ] + [os.path.join(NATIVE_DIR, f) for f in get_cs_files()]
 
         proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         enc = sys.stdout.encoding or "utf-8"

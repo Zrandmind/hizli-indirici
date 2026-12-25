@@ -23,7 +23,6 @@
       const rawW = Number(f.width || 0);
       const h = Number.isFinite(rawH) && rawH > 0 ? rawH : 0;
       const w = Number.isFinite(rawW) && rawW > 0 ? rawW : 0;
-      // Use shortest side when both dims exist so 1080p portrait Shorts (1080x1920) never falsely show 2K/4K!
       const effH = w > 0 && h > 0 ? Math.min(w, h) : h;
       const q = String(f.quality || "").toLowerCase();
 
@@ -87,7 +86,6 @@
 
       if (prMismatched) continue;
 
-      // Only query live quality levels/data when getVideoData().video_id strictly matches curId (blocks stale SPA leaks & pre-roll ads!)
       let vdMatched = false;
       try {
         if (typeof pl.getVideoData === "function") {
@@ -112,7 +110,6 @@
       if (prMatched || state.has4k || state.has2k || state.maxHeight > 0) break;
     }
 
-    // Fallback 1: ytd-watch-flexy.playerData (stays accurate during pre-roll ads after SPA navigation!)
     if (!state.has4k && !state.has2k && state.maxHeight === 0) {
       try {
         const flexy = document.querySelector("ytd-watch-flexy");
@@ -123,7 +120,6 @@
       } catch {}
     }
 
-    // Fallback 2: SSR ytInitialPlayerResponse whenever its videoId matches current URL
     if (!state.has4k && !state.has2k && state.maxHeight === 0) {
       try {
         const init = window.ytInitialPlayerResponse;
