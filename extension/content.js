@@ -1005,6 +1005,53 @@
       .menu-srt-btn:hover {
         background: rgba(56, 189, 248, 0.25);
       }
+      .menu-more {
+        margin: 2px 2px 1px;
+        border-radius: 7px;
+      }
+      .menu-more-summary {
+        list-style: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 6.5px 8px;
+        border-radius: 7px;
+        font-size: 11.5px;
+        font-weight: 500;
+        color: var(--m-muted);
+        cursor: pointer;
+        user-select: none;
+        transition: background .1s ease, color .1s ease;
+      }
+      .menu-more-summary::-webkit-details-marker { display: none; }
+      .menu-more-summary::before {
+        content: "▸";
+        font-size: 10px;
+        margin-right: 4px;
+        transition: transform .14s ease;
+      }
+      .menu-more[open] > .menu-more-summary::before {
+        transform: rotate(90deg);
+      }
+      .menu-more-summary > span:first-child { margin-right: auto; }
+      .menu-more-summary:hover { background: var(--m-hover); color: var(--m-fg); }
+      .menu-more-badge {
+        padding: 1px 6px;
+        border-radius: 5px;
+        font-size: 10px;
+        font-weight: 600;
+        background: rgba(56, 189, 248, 0.16);
+        color: #7dd3fc;
+        display: none;
+      }
+      .menu[data-theme="light"] .menu-more-badge {
+        background: rgba(14, 165, 233, 0.14);
+        color: #0369a1;
+      }
+      .menu-more-body {
+        padding-top: 2px;
+      }
       .menu-switch-row {
         display: flex;
         align-items: center;
@@ -1379,6 +1426,37 @@
     divider.className = "menu-divider";
     menuEl.appendChild(divider);
 
+    const moreDrawer = document.createElement("details");
+    moreDrawer.className = "menu-more";
+    moreDrawer.addEventListener("click", (e) => e.stopPropagation());
+    moreDrawer.addEventListener("toggle", () => {
+      requestAnimationFrame(() => positionMenu());
+    });
+    const moreSummary = document.createElement("summary");
+    moreSummary.className = "menu-more-summary";
+    const moreTitle = document.createElement("span");
+    moreTitle.textContent = "Seçenekler";
+    const moreBadge = document.createElement("span");
+    moreBadge.className = "menu-more-badge";
+    moreBadge.textContent = "Aktif";
+    moreSummary.appendChild(moreTitle);
+    moreSummary.appendChild(moreBadge);
+    moreDrawer.appendChild(moreSummary);
+
+    const moreBody = document.createElement("div");
+    moreBody.className = "menu-more-body";
+    moreDrawer.appendChild(moreBody);
+    menuEl.appendChild(moreDrawer);
+
+    function updateMenuMoreBadge() {
+      const hasClip = Boolean(menuClipStartEl?.value?.trim() || menuClipEndEl?.value?.trim());
+      const hasSub = Boolean(menuSubModeEl && menuSubModeEl.value !== "off");
+      const hasDc = Boolean(discordCheckEl?.checked);
+      const hasPl = Boolean(menuPlaylistRowEl && menuPlaylistRowEl.style.display !== "none" && menuPlaylistCheckEl?.checked);
+      moreBadge.style.display = hasClip || hasSub || hasDc || hasPl ? "inline-block" : "none";
+    }
+    menuEl.__updateMenuMoreBadge = updateMenuMoreBadge;
+
     const clipRow = document.createElement("div");
     clipRow.className = "menu-clip-row";
     clipRow.addEventListener("click", (e) => e.stopPropagation());
@@ -1398,7 +1476,7 @@
     clipRow.appendChild(menuClipStartEl);
     clipRow.appendChild(clipSep);
     clipRow.appendChild(menuClipEndEl);
-    menuEl.appendChild(clipRow);
+    moreBody.appendChild(clipRow);
 
     function formatMenuClock(sec) {
       const s = Math.max(0, Math.floor(Number(sec) || 0));
@@ -1448,6 +1526,7 @@
       menuClipStartEl.value = s > 0 ? formatMenuClock(s) : "";
       if (e < menuVideoDuration) menuClipEndEl.value = formatMenuClock(e);
       syncMenuSliderFill();
+      updateMenuMoreBadge();
     });
     menuClipRangeEndEl.addEventListener("input", () => {
       const s = Number(menuClipRangeStartEl.value) || 0;
@@ -1457,29 +1536,43 @@
       menuClipEndEl.value = e < menuVideoDuration ? formatMenuClock(e) : "";
       if (s > 0) menuClipStartEl.value = formatMenuClock(s);
       syncMenuSliderFill();
+      updateMenuMoreBadge();
     });
     menuClipStartEl.addEventListener("input", () => {
+      updateMenuMoreBadge();
       if (menuVideoDuration <= 1) return;
-      const s = parseMenuTime(menuClipStartEl.value);
-      menuClipRangeStartEl.value = String(s !== null ? Math.min(menuVideoDuration - 1, Math.floor(s)) : 0);
-      syncMenuSliderFill();
+      const raw = menuClipStartEl.value.trim();
+      if (!raw) { menuClipRangeStartEl.value = "0"; syncMenuSliderFill(); return; }
+      const s = parseMenuTime(raw);
+      if (s !== null) {
+        menuClipRangeStartEl.value = String(Math.min(menuVideoDuration - 1, Math.floor(s)));
+        syncMenuSliderFill();
+      }
     });
     menuClipEndEl.addEventListener("input", () => {
+      updateMenuMoreBadge();
       if (menuVideoDuration <= 1) return;
-      const e = parseMenuTime(menuClipEndEl.value);
-      menuClipRangeEndEl.value = String(e !== null ? Math.min(menuVideoDuration, Math.floor(e)) : menuVideoDuration);
-      syncMenuSliderFill();
+      const raw = menuClipEndEl.value.trim();
+      if (!raw) { menuClipRangeEndEl.value = String(menuVideoDuration); syncMenuSliderFill(); return; }
+      const e = parseMenuTime(raw);
+      if (e !== null) {
+        menuClipRangeEndEl.value = String(Math.min(menuVideoDuration, Math.floor(e)));
+        syncMenuSliderFill();
+      }
     });
     menuClipSliderWrapEl.appendChild(sliderTrack);
     menuClipSliderWrapEl.appendChild(menuClipRangeStartEl);
     menuClipSliderWrapEl.appendChild(menuClipRangeEndEl);
-    menuEl.appendChild(menuClipSliderWrapEl);
+    moreBody.appendChild(menuClipSliderWrapEl);
     menuEl.__syncMenuSlider = (dur) => {
       menuVideoDuration = Number.isFinite(dur) && dur > 1 ? Math.floor(dur) : 0;
       if (menuVideoDuration <= 1) {
         menuClipSliderWrapEl.style.display = "none";
+        if (menuClipEndEl) menuClipEndEl.placeholder = "01:30";
+        updateMenuMoreBadge();
         return;
       }
+      if (menuClipEndEl) menuClipEndEl.placeholder = formatMenuClock(menuVideoDuration);
       menuClipRangeStartEl.max = String(menuVideoDuration);
       menuClipRangeEndEl.max = String(menuVideoDuration);
       const s = parseMenuTime(menuClipStartEl.value);
@@ -1488,6 +1581,7 @@
       menuClipRangeEndEl.value = String(e !== null ? Math.min(menuVideoDuration, Math.floor(e)) : menuVideoDuration);
       menuClipSliderWrapEl.style.display = "flex";
       syncMenuSliderFill();
+      updateMenuMoreBadge();
     };
 
     const subRow = document.createElement("div");
@@ -1505,6 +1599,7 @@
     menuSubModeEl.value = subtitleMode;
     menuSubModeEl.addEventListener("change", async () => {
       subtitleMode = menuSubModeEl.value;
+      updateMenuMoreBadge();
       if (!chrome.runtime?.id) return;
       try { await chrome.runtime.sendMessage({ action: "saveSettings", settings: { subtitleMode } }); } catch {}
     });
@@ -1538,7 +1633,7 @@
     subRow.appendChild(menuSubModeEl);
     subRow.appendChild(menuSubLangEl);
     subRow.appendChild(srtBtn);
-    menuEl.appendChild(subRow);
+    moreBody.appendChild(subRow);
 
     menuPlaylistRowEl = document.createElement("label");
     menuPlaylistRowEl.className = "menu-switch-row";
@@ -1550,6 +1645,7 @@
     plSwWrap.className = "switch-wrap";
     menuPlaylistCheckEl = document.createElement("input");
     menuPlaylistCheckEl.type = "checkbox";
+    menuPlaylistCheckEl.addEventListener("change", () => updateMenuMoreBadge());
     const plSlider = document.createElement("span");
     plSlider.className = "switch-slider";
     plSwWrap.appendChild(menuPlaylistCheckEl);
@@ -1557,7 +1653,7 @@
     menuPlaylistRowEl.addEventListener("click", (e) => e.stopPropagation());
     menuPlaylistRowEl.appendChild(plText);
     menuPlaylistRowEl.appendChild(plSwWrap);
-    menuEl.appendChild(menuPlaylistRowEl);
+    moreBody.appendChild(menuPlaylistRowEl);
 
     menuEl.__readMenuExtraOpts = readMenuExtraOpts;
 
@@ -1583,6 +1679,7 @@
         return;
       }
       discordLimit = discordCheckEl.checked;
+      updateMenuMoreBadge();
       if (!chrome.runtime?.id) return;
       try {
         await chrome.runtime.sendMessage({
@@ -1593,7 +1690,7 @@
     });
     dcLabel.appendChild(dcText);
     dcLabel.appendChild(swWrap);
-    menuEl.appendChild(dcLabel);
+    moreBody.appendChild(dcLabel);
 
     shadowRoot.appendChild(menuEl);
   }
@@ -1680,6 +1777,7 @@
         menuPlaylistCheckEl.checked = hasList && location.pathname === "/playlist";
       }
     }
+    if (menuEl.__updateMenuMoreBadge) menuEl.__updateMenuMoreBadge();
     menuEl.classList.add("open");
     positionMenu();
   }
