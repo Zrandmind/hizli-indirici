@@ -100,12 +100,41 @@
 
   if (SITE === "other") return;
 
-  const ICON_DL = `<svg class="hi-icon-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11.5"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M5 19h14"/></svg>`;
-  const ICON_SPIN = `<svg class="hi-icon-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3.2-6.9"/></svg>`;
-  const ICON_CHECK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>`;
-  const ICON_ERR = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16.5h.01"/></svg>`;
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const ICON_SPECS = {
+    dl: { cls: "hi-icon-dl", sw: "1.85", join: true, paths: ["M12 4v11.5", "m7.5 11 4.5 4.5 4.5-4.5", "M5 19h14"] },
+    spin: { cls: "hi-icon-spin", sw: "2", join: false, paths: ["M21 12a9 9 0 1 1-3.2-6.9"] },
+    check: { cls: "", sw: "2.2", join: true, paths: ["M5 13l4 4L19 7"] },
+    err: { cls: "", sw: "2", join: true, circles: [{ cx: "12", cy: "12", r: "9" }], paths: ["M12 8v5", "M12 16.5h.01"] },
+  };
 
-  const ICONS = { dl: ICON_DL, spin: ICON_SPIN, check: ICON_CHECK, err: ICON_ERR };
+  function createSvgIcon(key) {
+    const spec = ICON_SPECS[key] || ICON_SPECS.dl;
+    const svg = document.createElementNS(SVG_NS, "svg");
+    if (spec.cls) svg.setAttribute("class", spec.cls);
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", spec.sw);
+    svg.setAttribute("stroke-linecap", "round");
+    if (spec.join) svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    if (spec.circles) {
+      for (const c of spec.circles) {
+        const el = document.createElementNS(SVG_NS, "circle");
+        el.setAttribute("cx", c.cx);
+        el.setAttribute("cy", c.cy);
+        el.setAttribute("r", c.r);
+        svg.appendChild(el);
+      }
+    }
+    for (const d of spec.paths) {
+      const el = document.createElementNS(SVG_NS, "path");
+      el.setAttribute("d", d);
+      svg.appendChild(el);
+    }
+    return svg;
+  }
 
   let showFloating = true;
   let saveMode = "ask_now";
@@ -265,7 +294,7 @@
     const icon = document.createElement("span");
     icon.className = "hi-icon";
     icon.dataset.iconKey = "dl";
-    icon.innerHTML = ICON_DL;
+    icon.appendChild(createSvgIcon("dl"));
 
     const lbl = document.createElement("span");
     lbl.className = "hi-lbl";
@@ -300,7 +329,7 @@
     const icon = document.createElement("span");
     icon.className = "hi-icon";
     icon.dataset.iconKey = "dl";
-    icon.innerHTML = ICON_DL;
+    icon.appendChild(createSvgIcon("dl"));
 
     circle.appendChild(ring);
     circle.appendChild(icon);
@@ -317,7 +346,8 @@
     const iconEl = el.querySelector(".hi-icon");
     if (!iconEl || iconEl.dataset.iconKey === key) return;
     iconEl.dataset.iconKey = key;
-    iconEl.innerHTML = ICONS[key] || ICON_DL;
+    iconEl.textContent = "";
+    iconEl.appendChild(createSvgIcon(key));
   }
 
   function findBestJobForKey(mediaKey) {
