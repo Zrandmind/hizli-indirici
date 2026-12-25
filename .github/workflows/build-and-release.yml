@@ -1,0 +1,93 @@
+name: Build, Test & Sign Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-sign:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build HizliIndirici.exe
+        shell: pwsh
+        run: python scripts/build_exe.py
+
+      - name: Syntax check extension JS
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path extension -Filter *.js -Recurse | ForEach-Object {
+            node --check $_.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Run E2E test suite
+        shell: pwsh
+        run: python -m unittest tests/test_exe_e2e.py -v
+
+      - name: Upload unsigned artifact
+        id: upload-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: HizliIndirici-unsigned
+          path: HizliIndirici.exe
+          if-no-files-found: error
+
+      - name: Sign HizliIndirici.exe via SignPath
+        if: startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: hizli-indirici
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-output
+
+      - name: Verify Authenticode signature
+        if: startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature -FilePath "signed-output\HizliIndirici.exe"
+          Write-Host "Signature status: $($sig.Status)"
+          if ($sig.Status -ne "Valid") {
+            Write-Error "Expected Valid Authenticode signature, got: $($sig.Status)"
+            exit 1
+          }
+
+      - name: Upload signed artifact
+        if: startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: HizliIndirici-signed
+          path: signed-output/HizliIndirici.exe
+          if-no-files-found: error
+
+      - name: Publish signed EXE to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag "signed-output\HizliIndirici.exe" --clobber
+          } else {
+            gh release create $tag "signed-output\HizliIndirici.exe" --title "Hizli Indirici $tag" --generate-notes
+          }
